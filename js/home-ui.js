@@ -4,6 +4,7 @@ import { AuthError, NetworkError } from './api.js';
 import { greeting, dateText, factOfDay, NEWS_LINKS } from './welcome.js';
 import { fetchWeather, weatherText, weatherAlerts } from './weather.js';
 import { fetchMailCounts, mailText } from './gmail.js';
+import { fetchCrypto, formatUsd, formatChange, changeClass, MARKET_LINKS } from './markets.js';
 import { TODO_FILE, TODO_COLORS, createTodo, mergeTodos, sortTodos } from './todos.js';
 import {
   fetchUpcoming,
@@ -18,6 +19,7 @@ import {
 import { formatEvent } from './util.js';
 
 const WEATHER_REFRESH_MS = 30 * 60 * 1000;
+const CRYPTO_REFRESH_MS = 5 * 60 * 1000;
 const TODO_CACHE = 'poznamky.todos';
 const TODO_SAVE_MS = 400;
 const TOMBSTONE_KEEP_MS = 30 * 86400000;
@@ -45,25 +47,34 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
     monthEvents: {},
     loadedAt: 0,
     weatherAt: 0,
+    cryptoAt: 0,
   };
+
+  const clockFmt = new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE });
+  function tickClock() {
+    $('#clock').textContent = clockFmt.format(new Date());
+  }
 
   // ---------- uvítání + počasí ----------
   function renderWelcome() {
     const now = new Date();
     $('#welcome-title').textContent = `${greeting(now)}!`;
-    const d = dateText(now);
-    $('#welcome-date').textContent = `Dnes je ${d}.`;
+    $('#welcome-date').textContent = dateText(now);
     $('#fact').textContent = factOfDay(now);
+    tickClock();
     $('#news-links').replaceChildren(
-      ...NEWS_LINKS.map((l) => el('a', { class: 'btn small', href: l.url, target: '_blank', rel: 'noopener' }, l.title))
+      ...NEWS_LINKS.map((l) => el('a', { href: l.url, target: '_blank', rel: 'noopener' }, l.title))
     );
+    const chip = (l) => el('a', { class: 'btn small', href: l.url, target: '_blank', rel: 'noopener' }, l.title);
+    $('#stock-links').replaceChildren(...MARKET_LINKS.stocks.map(chip));
+    $('#crypto-links').replaceChildren(...MARKET_LINKS.crypto.map(chip));
   }
 
   async function loadWeather() {
     try {
       const daily = await fetchWeather();
       H.weatherAt = Date.now();
-      $('#weather-line').textContent = `🌡️ ${weatherText(daily)}`;
+      $('#weather-line').textContent = weatherText(daily);
       const alerts = weatherAlerts(daily);
       $('#weather-alerts').replaceChildren(...alerts.map((a) => el('li', {}, `⚠️ ${a}`)));
     } catch {
@@ -72,16 +83,42 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
     }
   }
 
+  // ---------- trhy ----------
+  async function loadCrypto() {
+    const ul = $('#crypto-list');
+    try {
+      const coins = await fetchCrypto();
+      H.cryptoAt = Date.now();
+      $('#crypto-time').textContent = clockFmt.format(new Date());
+      ul.replaceChildren(
+        ...coins.map((c) =>
+          el(
+            'li',
+            { title: c.name },
+            el('span', { class: 'sym' }, c.symbol),
+            el('span', { class: 'price' }, formatUsd(c.usd)),
+            el('span', { class: `chg ${changeClass(c.change)}` }, formatChange(c.change))
+          )
+        )
+      );
+    } catch {
+      ul.replaceChildren(el('li', { class: 'muted' }, 'Ceny se teď nepodařilo načíst.'));
+    }
+  }
+
   // ---------- maily ----------
   async function loadMail() {
     const p = $('#mail-text');
+    const num = $('#mail-num');
     if (!auth.granted(SCOPE_GMAIL)) {
+      num.textContent = '–';
       p.textContent = 'Počet mailů uvidíš, když při přihlášení povolíš Gmail (odhlas se a přihlas znovu).';
       return;
     }
     try {
       const { unread, important } = await fetchMailCounts({ request });
       p.textContent = mailText(unread, important);
+      num.textContent = String(unread);
     } catch (err) {
       if (err instanceof AuthError) return;
       if (err instanceof NetworkError) p.textContent = 'Bez internetu – počet mailů nevím.';
@@ -391,6 +428,7 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
       H.calYear = y;
       H.calMonth = m;
       bind();
+      setInterval(tickClock, 10000);
       renderWelcome();
       try {
         await initTodos(rootFiles);
@@ -409,6 +447,7 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
         loadMonth();
       }
       if (force || Date.now() - H.weatherAt > WEATHER_REFRESH_MS) loadWeather();
+      if (force || Date.now() - H.cryptoAt > CRYPTO_REFRESH_MS) loadCrypto();
     },
 
     isTodoFile: (id) => id === H.todoFileId,

@@ -16,6 +16,10 @@ Adresa: **https://vm0109.github.io/Poznamky-APP/**
   - úkoly s fajfkou, každý může mít svou barvu (klik na kolečko); ukládají se do `Úkoly.json` na Drivu
   - kalendář po měsících s tečkami u dnů s akcí + přidávání akcí rovnou do Google Kalendáře
     (objeví se i v mobilu) a seznam nadcházejících akcí
+  - **Trhy** – živé ceny BTC, ETH, SOL (CoinGecko, jen se zobrazí) + odkazy na akcie a krypto
+  - **Dění ve světě** – odkazy na ČT24, iROZHLAS, ČHMÚ, Reuters, Wikipedii
+  - velké hodiny
+- tmavý vzhled; barvu zvýraznění změníš v `styles.css` hned nahoře (`--accent`)
 - poznámky (obyčejný text) rozdělené do složek
 - nahrávání souborů do 50 MB (PDF, Word, Excel, PowerPoint, obrázky…), i přetažením myší
 - synchronizace mezi zařízeními každé 3 vteřiny
@@ -25,7 +29,6 @@ Adresa: **https://vm0109.github.io/Poznamky-APP/**
 - složka **Výplatní pásky** + tlačítko na aplikaci Výplatní lístek (iPhone)
 - tlačítko na **PairDrop** (posílání souborů po wifi mezi zařízeními)
 - dá se „přidat na plochu“ jako aplikace (Windows, iPhone, Android)
-- světlý i tmavý režim podle systému
 
 Oprávnění, o která stránka žádá:
 - `drive.file` – vidí jen soubory, které sama vytvořila nebo nahrála, zbytek Drivu ne
@@ -89,6 +92,7 @@ takže kliknu na **Pokračovat** a povolím Drive i Kalendář.
 | `js/weather.js` | počasí a varování pro Prahu |
 | `js/welcome.js` | pozdrav, datum, zajímavosti, odkazy |
 | `js/gmail.js` | počet nepřečtených mailů |
+| `js/markets.js` | ceny kryptoměn a odkazy na trhy |
 | `js/util.js` | drobné pomocné funkce |
 | `js/config.js` | nastavení (Client ID, limity, odkazy) |
 | `sw.js`, `manifest.webmanifest` | aby šla stránka přidat na plochu |

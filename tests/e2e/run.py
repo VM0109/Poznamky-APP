@@ -163,13 +163,23 @@ WEATHER = {'daily': {'time': ['2026-12-09', '2026-12-10', '2026-12-11'], 'weathe
 def weather(route, request):
     route.fulfill(status=200, content_type='application/json', body=json.dumps(WEATHER))
 
+CRYPTO = {'bitcoin': {'usd': 97123.4, 'usd_24h_change': 2.51}, 'ethereum': {'usd': 3500.5, 'usd_24h_change': -1.2},
+          'solana': {'usd': 210.3, 'usd_24h_change': 0.01}}
+
+def crypto(route, request):
+    route.fulfill(status=200, content_type='application/json', body=json.dumps(CRYPTO))
+
+def add_routes(ctx):
+    ctx.route(re.compile(r'https://(www|gmail)\.googleapis\.com/.*'), handle)
+    ctx.route(re.compile(r'https://api\.open-meteo\.com/.*'), weather)
+    ctx.route(re.compile(r'https://api\.coingecko\.com/.*'), crypto)
+
 IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
 ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
 
 def new_device(browser, ua=None, viewport=None, ttl_ms=3600_000, home=False):
     ctx = browser.new_context(bypass_csp=True, user_agent=ua, viewport=viewport or {'width': 1280, 'height': 800}, service_workers='block')
-    ctx.route(re.compile(r'https://(www|gmail)\.googleapis\.com/.*'), handle)
-    ctx.route(re.compile(r'https://api\.open-meteo\.com/.*'), weather)
+    add_routes(ctx)
     ctx.add_init_script(TOKEN_INIT % ttl_ms + ('' if home else RECENT))
     page = ctx.new_page()
     errors = []
@@ -195,13 +205,19 @@ with sync_playwright() as p:
 
     # ---------- Domů ----------
     check('poprvé se otevře Domů', A.get_attribute('#layout', 'data-view') == 'home')
-    check('uvítání má pozdrav a datum', A.inner_text('#welcome-title').endswith('!') and 'Dnes je' in A.inner_text('#welcome-date'))
+    check('uvítání má pozdrav a datum', A.inner_text('#welcome-title').endswith('!') and 'prosince' in A.inner_text('#welcome-date').lower())
+    check('hodiny běží', re.match(r'^\d{1,2}:\d{2}$', A.inner_text('#clock')) is not None, A.inner_text('#clock'))
+    A.wait_for_function("document.querySelectorAll('#crypto-list li .sym').length === 3")
+    tick = A.inner_text('#crypto-list')
+    check('krypto: BTC cena a změna', '$97,123' in tick and '+2,5 %' in tick, tick)
+    check('odkazy na akcie a krypto', A.locator('#stock-links a').count() >= 2 and A.locator('#crypto-links a').count() >= 2)
     A.wait_for_function("document.querySelector('#weather-line').textContent.includes('Praha')")
     check('počasí: Praha dnes', 'Praha dnes: sněžení, -3 až 1 °C' in A.inner_text('#weather-line'), A.inner_text('#weather-line'))
     check('varování: sněhová bouře zítra', 'Zítra: sněhová bouře' in A.inner_text('#weather-alerts'), A.inner_text('#weather-alerts'))
     check('zajímavost dne', len(A.inner_text('#fact')) > 10)
     A.wait_for_function("document.querySelector('#mail-text').textContent.startsWith('Máte')")
     check('maily', A.inner_text('#mail-text') == 'Máte 7 nových nepřečtených mailů, důležité jsou 2.', A.inner_text('#mail-text'))
+    check('maily: velké číslo', A.inner_text('#mail-num') == '7')
     check('měsíční kalendář: 7 sloupců + dny', A.locator('#cal-grid .cal-cell').count() in (35, 42))
     check('měsíc v nadpisu', 'prosinec 2026' in A.inner_text('#cal-title').lower(), A.inner_text('#cal-title'))
 
@@ -222,7 +238,7 @@ with sync_playwright() as p:
     check('barva úkolu nastavená', first.evaluate("e => e.style.getPropertyValue('--c')") == '#f59e0b')
     first.locator('input[type=checkbox]').check()
     A.wait_for_selector('#todo-list .todo.done:has-text("Koupit pájku")')
-    check('splněný úkol přeškrtnutý dole', A.locator('#todo-list > li').last.inner_text().strip().startswith('Koupit') and 'Hotovo (1)' in A.inner_text('#todo-list'))
+    check('splněný úkol přeškrtnutý dole', A.locator('#todo-list > li').last.inner_text().strip().startswith('Koupit') and 'hotovo (1)' in A.inner_text('#todo-list').lower())
     A.wait_for_timeout(2000)
     saved = {t['text']: t for t in json.loads(find('Úkoly.json')['content'].decode())}
     check('splnění + barva uložené', saved['Koupit pájku']['done'] is True and saved['Koupit pájku']['color'] == '#f59e0b', saved)
@@ -367,8 +383,7 @@ with sync_playwright() as p:
 
     # --- návrat s konceptem -> uloží se ---
     ctxR = browser.new_context(bypass_csp=True, service_workers='block')
-    ctxR.route(re.compile(r'https://(www|gmail)\.googleapis\.com/.*'), handle)
-    ctxR.route(re.compile(r'https://api\.open-meteo\.com/.*'), weather)
+    add_routes(ctxR)
     ctxR.add_init_script((TOKEN_INIT % 3600_000) + "if(!sessionStorage.getItem('x')){sessionStorage.setItem('x',1);localStorage.setItem('poznamky.draft', %s);}" % json.dumps(json.dumps(draft)))
     R = ctxR.new_page()
     R.goto(APP)
@@ -376,6 +391,23 @@ with sync_playwright() as p:
     R.wait_for_function("document.querySelector('#sync').dataset.state === 'ok'", timeout=8000)
     check('koncept po návratu uložen do poznámky', find('Elektro-zapojení.txt')['content'].decode().endswith('ROZEPSÁNO'))
     ctxR.close()
+
+    # --- bezpečnostní hlavička (CSP) opravdu zapnutá: nic nesmí být zablokované ---
+    ctxC = browser.new_context(service_workers='block', viewport={'width': 1280, 'height': 900})
+    add_routes(ctxC)
+    ctxC.add_init_script(TOKEN_INIT % 3600_000)
+    C = ctxC.new_page()
+    cerr = []
+    C.on('console', lambda m: m.type == 'error' and cerr.append(m.text))
+    C.on('pageerror', lambda e: cerr.append(str(e)))
+    C.goto(APP)
+    C.wait_for_selector('#crypto-list li .sym')
+    C.wait_for_selector('#mail-num:text("7")')
+    C.wait_for_selector('#weather-line:has-text("Praha")')
+    C.wait_for_timeout(1500)
+    C.screenshot(path=OUT + '/home-csp.png', full_page=True)
+    check('se zapnutým CSP bez chyb a blokací', not cerr, cerr)
+    ctxC.close()
 
     # --- přihlašovací obrazovka bez tokenu ---
     ctxL = browser.new_context(bypass_csp=True, service_workers='block')

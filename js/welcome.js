@@ -39,6 +39,7 @@ export const NEWS_LINKS = [
   { title: 'ČT24 – zprávy', url: 'https://ct24.ceskatelevize.cz/' },
   { title: 'iROZHLAS', url: 'https://www.irozhlas.cz/' },
   { title: 'ČHMÚ – výstrahy a počasí', url: 'https://www.chmi.cz/' },
+  { title: 'Reuters – svět', url: 'https://www.reuters.com/world/' },
   { title: 'Wikipedie – výročí dne', url: 'https://cs.wikipedia.org/wiki/Hlavn%C3%AD_strana' },
 ];
 
