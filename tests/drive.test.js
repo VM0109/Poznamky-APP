@@ -191,3 +191,20 @@ test('fetchUpcoming: timeMax = now + 14 dní, max 10 akcí', async () => {
   assert.equal(u.searchParams.get('singleEvents'), 'true');
   assert.equal(u.searchParams.get('orderBy'), 'startTime');
 });
+
+test('getMeta: 404 -> null', async () => {
+  const { drive } = setup([() => res(404, { error: { message: 'File not found' } })]);
+  assert.equal(await drive.getMeta('x'), null);
+});
+
+test('getMeta: vrátí trashed a modifiedTime', async () => {
+  const { drive, fetchFn } = setup([() => res(200, { id: 'x', modifiedTime: 'T', trashed: false })]);
+  const m = await drive.getMeta('x');
+  assert.equal(m.modifiedTime, 'T');
+  assert.match(fetchFn.calls[0].url, /fields=.*trashed/);
+});
+
+test('chyba API nese status', async () => {
+  const { request } = setup([() => res(403, { error: { message: 'insufficient' } })]);
+  await assert.rejects(request('https://x'), (e) => e.status === 403 && /insufficient/.test(e.message));
+});

@@ -173,3 +173,22 @@ test('poller: chyba v ticku poller nezastaví', async () => {
   assert.equal(n, 2);
   p.stop();
 });
+
+import { decideBeforeSave } from '../js/sync.js';
+
+test('decideBeforeSave: nic se nezměnilo -> save', () => {
+  assert.equal(decideBeforeSave('T1', { modifiedTime: 'T1', trashed: false }), 'save');
+});
+
+test('decideBeforeSave: změněno jinde -> conflict (nepřepsat)', () => {
+  assert.equal(decideBeforeSave('T1', { modifiedTime: 'T2', trashed: false }), 'conflict');
+});
+
+test('decideBeforeSave: smazáno nebo v koši -> closed', () => {
+  assert.equal(decideBeforeSave('T1', null), 'closed');
+  assert.equal(decideBeforeSave('T1', { modifiedTime: 'T1', trashed: true }), 'closed');
+});
+
+test('decideBeforeSave: neznám verzi (načtení selhalo) -> conflict, nic nepřepsat', () => {
+  assert.equal(decideBeforeSave(null, { modifiedTime: 'T9', trashed: false }), 'conflict');
+});

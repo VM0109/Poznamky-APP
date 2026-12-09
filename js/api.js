@@ -62,7 +62,9 @@ export function createRequest({
       } catch {
         /* nic */
       }
-      throw new Error(`Google API chyba ${res.status}${detail ? ': ' + detail : ''}`);
+      const err = new Error(`Google API chyba ${res.status}${detail ? ': ' + detail : ''}`);
+      err.status = res.status;
+      throw err;
     }
     if (res.status === 204) return null;
     return as === 'text' ? res.text() : res.json();

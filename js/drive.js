@@ -94,6 +94,18 @@ export function createDrive({ request }) {
       });
     },
 
+    /** Metadata souboru, nebo null když neexistuje. */
+    async getMeta(fileId) {
+      try {
+        return await request(
+          `${API}/files/${encodeURIComponent(fileId)}?${qs({ fields: `${FIELDS},trashed` })}`
+        );
+      } catch (err) {
+        if (err.status === 404) return null;
+        throw err;
+      }
+    },
+
     async readText(fileId) {
       const [text, meta] = await Promise.all([
         request(`${API}/files/${encodeURIComponent(fileId)}?alt=media`, {}, { as: 'text' }),

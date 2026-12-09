@@ -70,3 +70,15 @@ export function createPoller({
     runNow,
   };
 }
+
+/**
+ * Kontrola těsně před uložením: přepsat smím jen verzi, kterou mám načtenou.
+ * @param {string|null} baseModifiedTime verze, ze které vychází text v editoru
+ * @param {object|null} meta aktuální metadata z Drivu (null = neexistuje)
+ * @returns {'save'|'conflict'|'closed'}
+ */
+export function decideBeforeSave(baseModifiedTime, meta) {
+  if (!meta || meta.trashed) return 'closed';
+  if (!baseModifiedTime || meta.modifiedTime !== baseModifiedTime) return 'conflict';
+  return 'save';
+}

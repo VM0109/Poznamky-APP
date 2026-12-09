@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Moje poznámky</title>
+  <meta name="description" content="Moje poznámky a soubory na Google Drivu">
+  <meta name="theme-color" content="#4f46e5">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Poznámky">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./js/app.js"></script>
+</head>
+<body>
+  <!-- Přihlášení -->
+  <div id="login" class="login" hidden>
+    <div class="login-card">
+      <img src="./icons/icon-192.png" alt="" width="72" height="72">
+      <h1>Moje poznámky</h1>
+      <p>Poznámky a soubory uložené na tvém Google Drivu, na všech zařízeních.</p>
+      <button id="btn-login" class="btn primary big" type="button">Přihlásit se Googlem</button>
+      <p id="login-error" class="error" hidden></p>
+    </div>
+  </div>
+
+  <!-- Aplikace -->
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <button id="btn-back" class="icon-btn" type="button" aria-label="Zpět" hidden>‹</button>
+      <h1 id="title" class="title">Moje poznámky</h1>
+      <span id="sync" class="sync" data-state="busy" role="status">
+        <span class="dot"></span><span class="label">Načítám…</span>
+      </span>
+      <nav class="actions desktop-only">
+        <a class="btn ghost js-pairdrop" target="_blank" rel="noopener">📡 PairDrop</a>
+        <a class="btn ghost js-payslip-app" target="_blank" rel="noopener">💰 Výplatní lístek</a>
+        <button class="btn ghost js-logout" type="button">Odhlásit</button>
+      </nav>
+    </header>
+
+    <div id="banner" class="banner" hidden>
+      <span id="banner-text"></span>
+      <button id="banner-btn" class="btn primary small" type="button"></button>
+    </div>
+
+    <main id="layout" class="layout" data-view="folders">
+      <!-- Složky + kalendář -->
+      <aside class="col col-folders">
+        <div class="col-head">
+          <h2>Složky</h2>
+          <button id="btn-new-folder" class="btn small" type="button">+ Složka</button>
+        </div>
+        <ul id="folder-list" class="list"></ul>
+
+        <section class="side-section">
+          <div class="col-head"><h2>Nadcházející akce</h2></div>
+          <ul id="cal-list" class="cal-list"><li class="muted">Načítám…</li></ul>
+        </section>
+
+        <section class="side-section mobile-only">
+          <div class="col-head"><h2>Nástroje</h2></div>
+          <div class="tools">
+            <a class="btn js-pairdrop" target="_blank" rel="noopener">📡 PairDrop – poslat soubor po wifi</a>
+            <a class="btn js-payslip-app" target="_blank" rel="noopener">💰 Otevřít Výplatní lístek</a>
+            <button class="btn ghost js-logout" type="button">Odhlásit</button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Obsah složky -->
+      <section id="col-notes" class="col col-notes">
+        <div class="col-head">
+          <h2 id="folder-title">…</h2>
+          <div class="head-actions">
+            <button id="btn-rename-folder" class="btn ghost small" type="button">Přejmenovat</button>
+            <button id="btn-delete-folder" class="btn ghost small danger" type="button">Smazat</button>
+          </div>
+        </div>
+        <div class="toolbar">
+          <button id="btn-new-note" class="btn primary small" type="button">+ Poznámka</button>
+          <label class="btn small" for="file-input">⬆ Nahrát soubor</label>
+          <input id="file-input" type="file" multiple hidden>
+          <a id="payslip-inline" class="btn small js-payslip-app" target="_blank" rel="noopener" hidden>💰 Výplatní lístek</a>
+        </div>
+        <ul id="note-list" class="list items"></ul>
+        <p class="muted hint">Soubory můžeš i přetáhnout sem (max 50 MB).</p>
+      </section>
+
+      <!-- Editor -->
+      <section class="col col-editor">
+        <div id="editor-empty" class="empty">Vyber nebo vytvoř poznámku.</div>
+        <div id="editor" class="editor" hidden>
+          <div class="editor-head">
+            <input id="note-title" class="note-title" aria-label="Název poznámky" autocomplete="off">
+            <button id="btn-delete-note" class="btn ghost small danger" type="button">Smazat</button>
+          </div>
+          <div id="conflict" class="conflict" hidden>
+            <p>Tuhle poznámku mezitím změnilo jiné zařízení.</p>
+            <div class="conflict-actions">
+              <button id="btn-keep-mine" class="btn primary small" type="button">Nechat moji verzi</button>
+              <button id="btn-load-theirs" class="btn small" type="button">Načíst druhou verzi</button>
+            </div>
+            <p class="muted small">Ta druhá verze se uloží jako kopie, nic se neztratí.</p>
+          </div>
+          <textarea id="note-text" placeholder="Začni psát…" spellcheck="true"></textarea>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="dlg" class="dlg">
+    <form method="dialog" id="dlg-form">
+      <h3 id="dlg-title"></h3>
+      <p id="dlg-text" class="muted"></p>
+      <input id="dlg-input" autocomplete="off">
+      <div class="dlg-actions">
+        <button value="cancel" class="btn ghost" type="submit" formnovalidate>Zrušit</button>
+        <button id="dlg-ok" value="ok" class="btn primary" type="submit">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+</body>
+</html>
