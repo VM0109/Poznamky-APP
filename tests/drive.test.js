@@ -208,3 +208,11 @@ test('chyba API nese status', async () => {
   const { request } = setup([() => res(403, { error: { message: 'insufficient' } })]);
   await assert.rejects(request('https://x'), (e) => e.status === 403 && /insufficient/.test(e.message));
 });
+
+test('createFile: JSON soubor multipartem', async () => {
+  const { drive, fetchFn } = setup([() => res(200, { id: 'J' })]);
+  await drive.createFile('Úkoly.json', 'ROOT', '[]', 'application/json');
+  const body = await fetchFn.calls[0].opts.body.text();
+  assert.match(body, /"name":"Úkoly.json"/);
+  assert.match(body, /"mimeType":"application\/json"/);
+});

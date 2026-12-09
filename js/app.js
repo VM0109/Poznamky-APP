@@ -6,23 +6,27 @@ import {
   PAYSLIP_FOLDER,
   POLL_MS,
   SAVE_DEBOUNCE_MS,
-  CAL_REFRESH_MS,
+  REQUIRED_SCOPES,
   PAIRDROP_URL,
   PAYSLIP_APP_URL,
 } from './config.js';
 import { initAuth } from './auth.js';
 import { createRequest, AuthError, NetworkError } from './api.js';
 import { createDrive, FOLDER_MIME, isNote } from './drive.js';
-import { fetchUpcoming } from './calendar.js';
+import { createHome } from './home-ui.js';
+import { shouldShowHome } from './welcome.js';
 import { decideRemoteUpdate, decideBeforeSave, createPoller } from './sync.js';
 import { createDrafts, resolveDraft } from './drafts.js';
-import { validateUpload, sanitizeName, detectPlatform, showPayslipApp, formatEvent } from './util.js';
+import { validateUpload, sanitizeName, detectPlatform, showPayslipApp } from './util.js';
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
 
 const WAS_SIGNED_IN = 'poznamky.wasSignedIn';
 const LAST_FOLDER = 'poznamky.lastFolder';
+const LAST_VIEW = 'poznamky.lastView';
+const LAST_NOTE = 'poznamky.lastNote';
+const LAST_ACTIVE = 'poznamky.lastActive';
 
 // ---------- stav ----------
 const S = {
@@ -33,10 +37,10 @@ const S = {
   items: [],
   note: null, // { id, name, folderId, base, dirty, saving, again, conflict }
   pageToken: null,
-  calLoadedAt: 0,
+  rootFiles: [],
 };
 
-const auth = initAuth({ clientId: CLIENT_ID, scopes: SCOPES });
+const auth = initAuth({ clientId: CLIENT_ID, scopes: SCOPES, requiredScopes: REQUIRED_SCOPES });
 const drafts = createDrafts(localStorage);
 const request = createRequest({ getToken: auth.getToken, onAuthError: showRelogin });
 const drive = createDrive({ request });
@@ -118,10 +122,23 @@ function ask({ title, text = '', value = '', okText = 'OK', input = true, danger
 
 function setView(view) {
   $('#layout').dataset.view = view;
-  $('#btn-back').hidden = view === 'folders';
+  $('#btn-back').hidden = !isMobile() || view === 'folders';
+  $('#nav-home').classList.toggle('active', view === 'home');
   if (view === 'folders') $('#title').textContent = 'Moje poznámky';
+  if (view === 'home') $('#title').textContent = 'Domů';
   if (view === 'notes') $('#title').textContent = currentFolderName();
   if (view === 'editor') $('#title').textContent = S.note?.name || '';
+  if (view !== 'folders') localStorage.setItem(LAST_VIEW, view);
+  if (view === 'home') home.refresh();
+}
+
+/** Zapamatuje si, že jsem stránku právě používal (kvůli „Domů po hodině“). */
+let lastActiveWrite = 0;
+function markActive() {
+  const now = Date.now();
+  if (now - lastActiveWrite < 30000) return;
+  lastActiveWrite = now;
+  localStorage.setItem(LAST_ACTIVE, String(now));
 }
 
 const isMobile = () => window.matchMedia('(max-width: 800px)').matches;
@@ -180,6 +197,9 @@ function showRelogin() {
   });
 }
 
+// ---------- hlavní stránka ----------
+const home = createHome({ $, el, request, drive, auth, toast, ask, handleError });
+
 // ---------- start ----------
 function showLogin(error) {
   $('#login').hidden = false;
@@ -222,13 +242,31 @@ async function start() {
     const first = S.folders.find((f) => f.id === last) || S.folders.find((f) => f.id !== S.payslipId);
     await openFolder(first.id, { switchView: false });
 
+    await home.init({ rootId: S.rootId, rootFiles: S.rootFiles });
+
+    // po víc než hodině Domů, jinak tam, kde jsem skončil
+    const lastActive = Number(localStorage.getItem(LAST_ACTIVE)) || null;
+    const lastView = localStorage.getItem(LAST_VIEW);
+    if (shouldShowHome(lastActive) || !lastView || lastView === 'home') {
+      setView('home');
+    } else {
+      setView('notes');
+      const lastNote = localStorage.getItem(LAST_NOTE);
+      if (lastView === 'editor' && lastNote && !drafts.load()) {
+        const meta = await drive.getMeta(lastNote).catch(() => null);
+        if (meta && !meta.trashed) await openNote(meta);
+      }
+    }
+    markActive();
+
     const draft = drafts.load();
     if (draft) await restoreDraft(draft);
 
     setSync('ok', 'Synchronizováno');
     poller.start();
-    loadCalendar();
-    setInterval(loadCalendar, CAL_REFRESH_MS);
+    setInterval(() => {
+      if ($('#layout').dataset.view === 'home' && document.visibilityState === 'visible') home.refresh();
+    }, 60000);
   } catch (err) {
     handleError(err);
   }
@@ -237,6 +275,7 @@ async function start() {
 // ---------- složky ----------
 async function loadFolders() {
   const all = await drive.listChildren(S.rootId);
+  S.rootFiles = all;
   S.folders = all
     .filter((f) => f.mimeType === FOLDER_MIME)
     .sort((a, b) => {
@@ -271,7 +310,7 @@ async function openFolder(id, { switchView = true } = {}) {
   $('#btn-delete-folder').hidden = isPayslip;
   $('#payslip-inline').hidden = !isPayslip || !showPayslipApp(platform);
   $('#note-list').replaceChildren(el('li', { class: 'muted' }, 'Načítám…'));
-  if (switchView && isMobile()) setView('notes');
+  if (switchView) setView('notes');
   try {
     await refreshItems();
   } catch (err) {
@@ -461,7 +500,8 @@ async function openNote(file) {
   ta.placeholder = 'Načítám…';
   ta.disabled = true;
   renderItems();
-  if (isMobile()) setView('editor');
+  localStorage.setItem(LAST_NOTE, file.id);
+  setView('editor');
   try {
     const { text, modifiedTime } = await drive.readText(file.id);
     if (S.note?.id !== file.id) return;
@@ -482,7 +522,8 @@ function closeEditor() {
   drafts.clear();
   $('#editor').hidden = true;
   $('#editor-empty').hidden = false;
-  if (isMobile() && $('#layout').dataset.view === 'editor') setView('notes');
+  localStorage.removeItem(LAST_NOTE);
+  if ($('#layout').dataset.view === 'editor') setView('notes');
   renderItems();
 }
 
@@ -716,6 +757,7 @@ async function tick() {
     }
     if (parents.includes(S.folderId) || S.items.some((i) => i.id === c.fileId)) itemsChanged = true;
     if (S.note && c.fileId === S.note.id && !S.note.saving) await handleNoteChange(c);
+    if (home.isTodoFile(c.fileId)) await home.onTodoChange(c);
   }
 
   if (foldersChanged) {
@@ -728,40 +770,6 @@ async function tick() {
     }
   }
   if (itemsChanged) await refreshItems();
-}
-
-// ---------- kalendář ----------
-async function loadCalendar() {
-  const ul = $('#cal-list');
-  try {
-    const items = await fetchUpcoming({ request });
-    S.calLoadedAt = Date.now();
-    if (!items.length) {
-      ul.replaceChildren(el('li', { class: 'muted' }, 'Žádné akce na 14 dní.'));
-      return;
-    }
-    const now = new Date();
-    ul.replaceChildren(
-      ...items.map((ev) => {
-        const { title, when } = formatEvent(ev, now);
-        return el(
-          'li',
-          {},
-          el(
-            'a',
-            { href: /^https:\/\//.test(ev.htmlLink || '') ? ev.htmlLink : 'https://calendar.google.com/', target: '_blank', rel: 'noopener' },
-            el('div', {}, title),
-            el('div', { class: 'when' }, when)
-          )
-        );
-      })
-    );
-  } catch (err) {
-    if (err instanceof AuthError) return;
-    ul.replaceChildren(
-      el('li', { class: 'muted' }, err.status === 403 ? 'Kalendář není povolený. Odhlas se a při přihlášení povol kalendář.' : 'Kalendář se nepodařilo načíst.')
-    );
-  }
 }
 
 // ---------- události ----------
@@ -778,6 +786,20 @@ function bindEvents() {
   $('#btn-back').addEventListener('click', () => {
     const v = $('#layout').dataset.view;
     setView(v === 'editor' ? 'notes' : 'folders');
+  });
+  $('#nav-home').addEventListener('click', () => setView('home'));
+  ['pointerdown', 'keydown'].forEach((ev) => document.addEventListener(ev, markActive, { passive: true }));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      lastActiveWrite = 0;
+      markActive();
+    } else if (S.rootId) {
+      // návrat po víc než hodině -> Domů
+      const la = Number(localStorage.getItem(LAST_ACTIVE)) || null;
+      if (shouldShowHome(la) && !S.note?.dirty) setView('home');
+      else if ($('#layout').dataset.view === 'home') home.refresh();
+      markActive();
+    }
   });
   $('#btn-new-folder').addEventListener('click', newFolder);
   $('#btn-rename-folder').addEventListener('click', renameFolder);
@@ -816,8 +838,6 @@ function bindEvents() {
     if (document.visibilityState === 'hidden') {
       persistDraft();
       flushSave();
-    } else if (S.rootId && Date.now() - S.calLoadedAt > CAL_REFRESH_MS) {
-      loadCalendar();
     }
   });
   window.addEventListener('online', () => poller.runNow());
@@ -829,7 +849,7 @@ function bindEvents() {
     }
   });
   window.addEventListener('resize', () => {
-    if (!isMobile()) $('#btn-back').hidden = true;
+    $('#btn-back').hidden = !isMobile() || $('#layout').dataset.view === 'folders';
   });
 }
 

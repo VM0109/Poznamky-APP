@@ -46,3 +46,8 @@ test('parseAuthResponse: žádná odpověď v adrese -> null', () => {
   assert.equal(parseAuthResponse('', 'S1', 0), null);
   assert.equal(parseAuthResponse('#neco', 'S1', 0), null);
 });
+
+test('parseAuthResponse: uloží i udělená oprávnění', () => {
+  const r = parseAuthResponse('#state=S1&access_token=T&expires_in=10&scope=a%20b', 'S1', 0);
+  assert.equal(r.scope, 'a b');
+});

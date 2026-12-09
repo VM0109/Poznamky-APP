@@ -8,6 +8,14 @@ Adresa: **https://vm0109.github.io/Poznamky-APP/**
 
 ## Co to umí
 
+- **Domů** – hlavní stránka, která se ukáže, když jsem na stránce nebyl víc než hodinu
+  (jinak se otevře tam, kde jsem skončil):
+  - uvítání s datem, počasím pro Prahu a varováním (sníh, sněhová bouře, vítr, mráz, náledí),
+    zajímavostí dne a odkazy na zprávy (ČT24, iROZHLAS, ČHMÚ, Wikipedie)
+  - „Máte X nových nepřečtených mailů, důležité jsou Y“
+  - úkoly s fajfkou, každý může mít svou barvu (klik na kolečko); ukládají se do `Úkoly.json` na Drivu
+  - kalendář po měsících s tečkami u dnů s akcí + přidávání akcí rovnou do Google Kalendáře
+    (objeví se i v mobilu) a seznam nadcházejících akcí
 - poznámky (obyčejný text) rozdělené do složek
 - nahrávání souborů do 50 MB (PDF, Word, Excel, PowerPoint, obrázky…), i přetažením myší
 - synchronizace mezi zařízeními každé 3 vteřiny
@@ -15,13 +23,17 @@ Adresa: **https://vm0109.github.io/Poznamky-APP/**
   kterou verzi nechat, a tu druhou uloží jako kopii
 - když vyprší přihlášení nebo vypadne internet, rozepsaný text zůstane uložený v zařízení
 - složka **Výplatní pásky** + tlačítko na aplikaci Výplatní lístek (iPhone)
-- nadcházející akce z Google Kalendáře (14 dní dopředu)
 - tlačítko na **PairDrop** (posílání souborů po wifi mezi zařízeními)
 - dá se „přidat na plochu“ jako aplikace (Windows, iPhone, Android)
 - světlý i tmavý režim podle systému
 
-Stránka vidí jen soubory, které sama vytvořila nebo nahrála (oprávnění `drive.file`).
-Zbytek mého Drivu nevidí. Kalendář jen čte.
+Oprávnění, o která stránka žádá:
+- `drive.file` – vidí jen soubory, které sama vytvořila nebo nahrála, zbytek Drivu ne
+- `calendar.events` – čte a přidává akce v kalendáři
+- `gmail.labels` – jen štítky a jejich počty; obsah ani předměty mailů číst **nemůže**
+
+Kalendář a Gmail jde při přihlášení odškrtnout, stránka pak jen ukáže, že je nemá povolené.
+Počasí jde z Open-Meteo (zdarma, bez účtu) a jen se zobrazí, nic se neukládá.
 
 ## Jednorázové nastavení
 
@@ -29,6 +41,8 @@ Zbytek mého Drivu nevidí. Kalendář jen čte.
 
 Projekt `poznamkyapp-517212` už je založený, Drive API a Calendar API zapnuté a Client ID
 je v souboru `js/config.js`. Zbývá:
+
+0. Zapnout **Gmail API**: https://console.cloud.google.com/apis/library/gmail.googleapis.com → Enable
 
 1. Otevřít https://console.cloud.google.com/auth/clients a kliknout na klienta **Poznamky web**.
 2. Do **Authorized redirect URIs** přidat přesně tyhle dvě adresy (i s lomítkem na konci) a uložit:
@@ -69,7 +83,12 @@ takže kliknu na **Pokračovat** a povolím Drive i Kalendář.
 | `js/drive.js` | práce se soubory a složkami na Drivu |
 | `js/sync.js` | rozhoduje, co dělat se změnou z jiného zařízení; kontrola každé 3 s |
 | `js/drafts.js` | rozepsaný text uložený v zařízení |
-| `js/calendar.js` | akce z kalendáře |
+| `js/calendar.js` | akce z kalendáře, měsíční mřížka, přidávání akcí |
+| `js/home-ui.js` | hlavní stránka Domů |
+| `js/todos.js` | úkoly a spojování změn ze dvou zařízení |
+| `js/weather.js` | počasí a varování pro Prahu |
+| `js/welcome.js` | pozdrav, datum, zajímavosti, odkazy |
+| `js/gmail.js` | počet nepřečtených mailů |
 | `js/util.js` | drobné pomocné funkce |
 | `js/config.js` | nastavení (Client ID, limity, odkazy) |
 | `sw.js`, `manifest.webmanifest` | aby šla stránka přidat na plochu |

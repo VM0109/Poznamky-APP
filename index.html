@@ -6,7 +6,7 @@
   <title>Moje poznámky</title>
   <meta name="description" content="Moje poznámky a soubory na Google Drivu">
   <meta name="theme-color" content="#4f46e5">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://gmail.googleapis.com https://api.open-meteo.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
@@ -50,19 +50,16 @@
       <button id="banner-btn" class="btn primary small" type="button"></button>
     </div>
 
-    <main id="layout" class="layout" data-view="folders">
+    <main id="layout" class="layout" data-view="home">
       <!-- Složky + kalendář -->
       <aside class="col col-folders">
+        <ul class="list nav-home"><li id="nav-home"><span class="ico">🏠</span><span class="name">Domů</span></li></ul>
         <div class="col-head">
           <h2>Složky</h2>
           <button id="btn-new-folder" class="btn small" type="button">+ Složka</button>
         </div>
         <ul id="folder-list" class="list"></ul>
 
-        <section class="side-section">
-          <div class="col-head"><h2>Nadcházející akce</h2></div>
-          <ul id="cal-list" class="cal-list"><li class="muted">Načítám…</li></ul>
-        </section>
 
         <section class="side-section mobile-only">
           <div class="col-head"><h2>Nástroje</h2></div>
@@ -73,6 +70,56 @@
           </div>
         </section>
       </aside>
+
+      <!-- Domů -->
+      <section id="col-home" class="col col-home">
+        <div class="home-grid">
+          <div class="home-main">
+            <article class="card welcome">
+              <h2 id="welcome-title" class="welcome-title">Ahoj!</h2>
+              <p id="welcome-date" class="muted"></p>
+              <p id="weather-line"></p>
+              <ul id="weather-alerts" class="alerts"></ul>
+              <p class="fact"><strong>Zajímavost dne:</strong> <span id="fact"></span></p>
+              <div id="news-links" class="links"></div>
+              <p class="muted tiny">Počasí z Open-Meteo jen podle předpovědi (nic se neukládá). Oficiální výstrahy vydává ČHMÚ.</p>
+            </article>
+
+            <article class="card mail-card">
+              <span class="mail-ico">✉️</span>
+              <p id="mail-text">Načítám…</p>
+              <a class="btn small" href="https://mail.google.com/" target="_blank" rel="noopener">Otevřít Gmail</a>
+            </article>
+
+            <article class="card">
+              <div class="card-head"><h2>Úkoly</h2><span id="todo-count" class="muted small"></span></div>
+              <form id="todo-form" class="todo-form">
+                <input id="todo-input" placeholder="Co je potřeba udělat…" autocomplete="off" maxlength="300" aria-label="Nový úkol">
+                <button class="btn primary small" type="submit">Přidat</button>
+              </form>
+              <ul id="todo-list" class="todo-list"></ul>
+            </article>
+          </div>
+
+          <div class="home-side">
+            <article class="card">
+              <div class="card-head cal-head">
+                <button id="cal-prev" class="btn ghost small" type="button" aria-label="Předchozí měsíc">‹</button>
+                <h2 id="cal-title" class="cal-title"></h2>
+                <button id="cal-next" class="btn ghost small" type="button" aria-label="Další měsíc">›</button>
+                <button id="cal-add" class="btn primary small" type="button">+ Akce</button>
+              </div>
+              <div id="cal-grid" class="cal-grid"></div>
+              <div id="cal-day" class="cal-day"></div>
+            </article>
+
+            <article class="card">
+              <div class="card-head"><h2>Nadcházející akce</h2></div>
+              <ul id="cal-list" class="cal-list"><li class="muted">Načítám…</li></ul>
+            </article>
+          </div>
+        </div>
+      </section>
 
       <!-- Obsah složky -->
       <section id="col-notes" class="col col-notes">
@@ -123,6 +170,23 @@
       <div class="dlg-actions">
         <button value="cancel" class="btn ghost" type="submit" formnovalidate>Zrušit</button>
         <button id="dlg-ok" value="ok" class="btn primary" type="submit">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-event" class="dlg">
+    <form method="dialog" id="event-form">
+      <h3>Nová akce v kalendáři</h3>
+      <label class="field">Název<input id="ev-title" required maxlength="200" autocomplete="off"></label>
+      <label class="field">Datum<input id="ev-date" type="date" required></label>
+      <label class="check"><input id="ev-allday" type="checkbox"> Celý den</label>
+      <div id="ev-times" class="row">
+        <label class="field">Od<input id="ev-from" type="time" value="09:00"></label>
+        <label class="field">Do<input id="ev-to" type="time" value="10:00"></label>
+      </div>
+      <div class="dlg-actions">
+        <button value="cancel" class="btn ghost" type="submit" formnovalidate>Zrušit</button>
+        <button value="ok" class="btn primary" type="submit">Uložit do kalendáře</button>
       </div>
     </form>
   </dialog>

@@ -83,6 +83,16 @@ export function createDrive({ request }) {
       });
     },
 
+    /** Obecný soubor s textovým obsahem (např. Úkoly.json). */
+    createFile(name, folderId, content, mimeType) {
+      const m = multipart({ name, mimeType, parents: [folderId] }, content, `${mimeType}; charset=UTF-8`);
+      return request(`${UPLOAD}/files?${qs({ uploadType: 'multipart', fields: FIELDS })}`, {
+        method: 'POST',
+        headers: m.headers,
+        body: m.body,
+      });
+    },
+
     async createNote(name, folderId, text = '') {
       let n = sanitizeName(name);
       if (!/\.txt$/i.test(n)) n += '.txt';
@@ -114,10 +124,10 @@ export function createDrive({ request }) {
       return { text, modifiedTime: meta.modifiedTime };
     },
 
-    async saveText(fileId, text) {
+    async saveText(fileId, text, mimeType = 'text/plain') {
       const r = await request(
         `${UPLOAD}/files/${encodeURIComponent(fileId)}?uploadType=media&fields=modifiedTime`,
-        { method: 'PATCH', headers: { 'Content-Type': 'text/plain; charset=UTF-8' }, body: text }
+        { method: 'PATCH', headers: { 'Content-Type': `${mimeType}; charset=UTF-8` }, body: text }
       );
       return { modifiedTime: r.modifiedTime };
     },

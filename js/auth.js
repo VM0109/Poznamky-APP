@@ -33,13 +33,29 @@ export function parseAuthResponse(hash, expectedState, now) {
   if (!expectedState || p.get('state') !== expectedState) return { error: 'state' };
   if (p.has('error')) return { error: p.get('error') };
   const expiresIn = Number(p.get('expires_in') || 3600);
-  return { token: p.get('access_token'), expiresAt: now + expiresIn * 1000 };
+  const out = { token: p.get('access_token'), expiresAt: now + expiresIn * 1000 };
+  if (p.has('scope')) out.scope = p.get('scope');
+  return out;
+}
+
+/** Má token všechna potřebná oprávnění? */
+export function hasAllScopes(granted, required) {
+  if (!granted) return false;
+  const have = new Set(String(granted).split(/\s+/));
+  return String(required).split(/\s+/).every((s) => have.has(s));
 }
 
 /** Část, která pracuje s prohlížečem (localStorage, location). */
 // Stav přihlášení (state) je v localStorage, ne v sessionStorage: na iPhonu se po návratu
 // od Googlu může otevřít jiná karta a sessionStorage by se ztratil.
-export function initAuth({ clientId, scopes, storage = localStorage, session = localStorage, loc = location }) {
+export function initAuth({
+  clientId,
+  scopes,
+  requiredScopes = scopes,
+  storage = localStorage,
+  session = localStorage,
+  loc = location,
+}) {
   let saved = null;
   try {
     saved = JSON.parse(storage.getItem(TOKEN_KEY) || 'null');
@@ -65,10 +81,13 @@ export function initAuth({ clientId, scopes, storage = localStorage, session = l
     lastError,
     /** Platný token, nebo null (30 s rezerva před vypršením). */
     getToken() {
-      if (saved && saved.expiresAt - 30000 > Date.now()) return saved.token;
+      // starý token bez nových oprávnění (např. po přidání Gmailu) -> přihlásit znovu
+      if (saved && saved.expiresAt - 30000 > Date.now() && hasAllScopes(saved.scope, requiredScopes)) return saved.token;
       return null;
     },
     expiresAt: () => saved?.expiresAt || 0,
+    /** Povolil uživatel tohle oprávnění? (při přihlášení jde něco odškrtnout) */
+    granted: (scope) => hasAllScopes(saved?.scope, scope),
     signIn() {
       const state = crypto.getRandomValues(new Uint32Array(4)).join('-');
       session.setItem(STATE_KEY, state);

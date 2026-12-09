@@ -3,8 +3,14 @@
 export const CLIENT_ID =
   '192291295218-4kjjll06mnf2amncd1l9dp55dd8a5mik.apps.googleusercontent.com';
 
-export const SCOPES =
-  'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.readonly';
+export const SCOPE_DRIVE = 'https://www.googleapis.com/auth/drive.file';
+export const SCOPE_CALENDAR = 'https://www.googleapis.com/auth/calendar.events';
+// jen štítky: stránka vidí počty nepřečtených, NE obsah mailů
+export const SCOPE_GMAIL = 'https://www.googleapis.com/auth/gmail.labels';
+
+export const SCOPES = [SCOPE_DRIVE, SCOPE_CALENDAR, SCOPE_GMAIL].join(' ');
+// bez Drivu stránka nefunguje; kalendář a Gmail jde při přihlášení odškrtnout
+export const REQUIRED_SCOPES = SCOPE_DRIVE;
 
 export const ROOT_NAME = 'Poznámky (web)';
 export const PAYSLIP_FOLDER = 'Výplatní pásky';
