@@ -12,12 +12,12 @@ Adresa: **https://vm0109.github.io/Poznamky-APP/**
   (jinak se otevře tam, kde jsem skončil):
   - uvítání s datem, počasím pro Prahu a varováním (sníh, sněhová bouře, vítr, mráz, náledí),
     zajímavostí dne a odkazy na zprávy (ČT24, iROZHLAS, ČHMÚ, Wikipedie)
-  - „Máte X nových nepřečtených mailů, důležité jsou Y“
+  - „Máte X nových nepřečtených mailů, důležité jsou Y“ – počítá se jen z posledních 50 mailů v doručené poště
   - úkoly s fajfkou, každý může mít svou barvu (klik na kolečko); ukládají se do `Úkoly.json` na Drivu
   - kalendář po měsících s tečkami u dnů s akcí + přidávání akcí rovnou do Google Kalendáře
     (objeví se i v mobilu) a seznam nadcházejících akcí
-  - **Trhy** – živé ceny BTC, ETH, SOL (CoinGecko, jen se zobrazí) + odkazy na akcie a krypto
-  - **Dění ve světě** – odkazy na ČT24, iROZHLAS, ČHMÚ, Reuters, Wikipedii
+  - **Trhy** – živé ceny BTC, ETH, SOL (CoinGecko, jen se zobrazí); po kliknutí graf za 3 měsíce; odkazy na akcie a krypto
+  - **Dění ve světě** – novinka z rubriky „In the news“ na Wikipedii, každou hodinu jiná; odkazy na ČT24, iROZHLAS, ČHMÚ, Reuters, Wikipedii
   - velké hodiny
 - tmavý fialový vzhled ve stylu moderního dashboardu; hlavní barvu změníš v `styles.css` hned nahoře (`--accent`)
 - poznámky (obyčejný text) rozdělené do složek
@@ -33,7 +33,7 @@ Adresa: **https://vm0109.github.io/Poznamky-APP/**
 Oprávnění, o která stránka žádá:
 - `drive.file` – vidí jen soubory, které sama vytvořila nebo nahrála, zbytek Drivu ne
 - `calendar.events` – čte a přidává akce v kalendáři
-- `gmail.labels` – jen štítky a jejich počty; obsah ani předměty mailů číst **nemůže**
+- `gmail.metadata` – obsah mailů číst **nemůže**; stránka si stahuje jen ID posledních 50 zpráv, aby spočítala nepřečtené
 
 Kalendář a Gmail jde při přihlášení odškrtnout, stránka pak jen ukáže, že je nemá povolené.
 Počasí jde z Open-Meteo (zdarma, bez účtu) a jen se zobrazí, nic se neukládá.

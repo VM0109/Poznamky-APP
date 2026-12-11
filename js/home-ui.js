@@ -1,10 +1,12 @@
 // Hlavní stránka (Domů): uvítání + počasí, maily, úkoly, měsíční kalendář, nadcházející akce.
-import { SCOPE_CALENDAR, SCOPE_GMAIL, CAL_REFRESH_MS, TIME_ZONE } from './config.js';
+import { SCOPE_CALENDAR, SCOPE_GMAIL, CAL_REFRESH_MS, TIME_ZONE, MAIL_RECENT } from './config.js';
 import { AuthError, NetworkError } from './api.js';
 import { greeting, dateText, factOfDay, weekText, NEWS_LINKS } from './welcome.js';
 import { fetchWeather, weatherText, weatherAlerts } from './weather.js';
-import { fetchMailCounts, mailText } from './gmail.js';
-import { fetchCrypto, formatUsd, formatChange, changeClass, MARKET_LINKS } from './markets.js';
+import { fetchRecentCounts, mailText } from './gmail.js';
+import { fetchChart, chartGeometry, periodChange } from './chart.js';
+import { fetchNews, pickHourly } from './news.js';
+import { fetchCrypto, formatUsd, formatChange, changeClass, MARKET_LINKS, COINS } from './markets.js';
 import { TODO_FILE, TODO_COLORS, createTodo, mergeTodos, sortTodos } from './todos.js';
 import {
   fetchUpcoming,
@@ -48,6 +50,12 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
     loadedAt: 0,
     weatherAt: 0,
     cryptoAt: 0,
+    news: [],
+    newsLang: null,
+    newsAt: 0,
+    newsHour: null,
+    chartCoin: 'bitcoin',
+    chartCache: {},
   };
 
   const clockFmt = new Intl.DateTimeFormat('cs-CZ', { hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE });
@@ -93,32 +101,186 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
       H.cryptoAt = Date.now();
       $('#crypto-time').textContent = clockFmt.format(new Date());
       ul.replaceChildren(
-        ...coins.map((c) =>
-          el(
+        ...coins.map((c) => {
+          const li = el(
             'li',
-            { title: c.name },
+            { class: 'clickable', title: `${c.name} – graf za 3 měsíce`, tabindex: '0', role: 'button' },
             el('span', { class: 'sym' }, c.symbol),
             el('span', { class: 'price' }, formatUsd(c.usd)),
             el('span', { class: `chg ${changeClass(c.change)}` }, formatChange(c.change))
-          )
-        )
+          );
+          li.addEventListener('click', () => openChart(c.id));
+          li.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              openChart(c.id);
+            }
+          });
+          return li;
+        })
       );
     } catch {
       ul.replaceChildren(el('li', { class: 'muted' }, 'Ceny se teď nepodařilo načíst.'));
     }
   }
 
+  // ---------- graf 3 měsíce ----------
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, attrs = {}) => {
+    const e = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    return e;
+  };
+  const shortDate = new Intl.DateTimeFormat('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: TIME_ZONE });
+
+  function renderTabs() {
+    $('#chart-tabs').replaceChildren(
+      ...COINS.map((c) => {
+        const b = el('button', { type: 'button', class: `btn small${c.id === H.chartCoin ? ' primary' : ''}`, role: 'tab' }, c.symbol);
+        b.addEventListener('click', () => openChart(c.id));
+        return b;
+      })
+    );
+  }
+
+  async function openChart(coinId) {
+    H.chartCoin = coinId;
+    const dlg = $('#dlg-chart');
+    if (!dlg.open) dlg.showModal();
+    renderTabs();
+    const box = $('#chart-box');
+    $('#chart-price').textContent = '';
+    $('#chart-chg').textContent = '';
+    $('#chart-from').textContent = '';
+    $('#chart-to').textContent = '';
+    box.replaceChildren(el('p', { class: 'muted' }, 'Načítám…'));
+    try {
+      const cached = H.chartCache[coinId];
+      const points = cached && Date.now() - cached.at < 10 * 60000 ? cached.points : await fetchChart(coinId);
+      H.chartCache[coinId] = { at: cached?.at && cached.points === points ? cached.at : Date.now(), points };
+      if (H.chartCoin !== coinId) return;
+      drawChart(points);
+    } catch {
+      box.replaceChildren(el('p', { class: 'muted' }, 'Graf se teď nepodařilo načíst (CoinGecko). Zkus to za chvíli.'));
+    }
+  }
+
+  function drawChart(points) {
+    const box = $('#chart-box');
+    if (points.length < 2) {
+      box.replaceChildren(el('p', { class: 'muted' }, 'Málo dat pro graf.'));
+      return;
+    }
+    const W = 640;
+    const Hh = 260;
+    const P = 14;
+    const g = chartGeometry(points, W, Hh, P);
+    const chg = periodChange(points);
+    const last = points[points.length - 1];
+    $('#chart-price').textContent = formatUsd(last.p);
+    const chip = $('#chart-chg');
+    chip.textContent = formatChange(chg);
+    chip.className = `chip ${changeClass(chg) === 'down' ? 'down' : 'ok'}`;
+    $('#chart-from').textContent = shortDate.format(new Date(points[0].t));
+    $('#chart-to').textContent = shortDate.format(new Date(last.t));
+
+    const up = chg >= 0;
+    const col = up ? '#4ade80' : '#fb7185';
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${Hh}`, class: 'chart-svg', role: 'img', 'aria-label': 'Graf ceny za 3 měsíce' });
+    const defs = svgEl('defs');
+    const grad = svgEl('linearGradient', { id: 'chartFill', x1: '0', y1: '0', x2: '0', y2: '1' });
+    grad.append(svgEl('stop', { offset: '0%', 'stop-color': col, 'stop-opacity': '0.35' }), svgEl('stop', { offset: '100%', 'stop-color': col, 'stop-opacity': '0' }));
+    defs.append(grad);
+    svg.append(defs);
+    for (let i = 1; i < 4; i++) {
+      const y = P + (i / 4) * (Hh - 2 * P);
+      svg.append(svgEl('line', { x1: P, x2: W - P, y1: y, y2: y, class: 'chart-grid' }));
+    }
+    svg.append(svgEl('path', { d: g.area, fill: 'url(#chartFill)' }));
+    svg.append(svgEl('path', { d: g.line, fill: 'none', stroke: col, 'stroke-width': '2.2', 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+    const maxLbl = svgEl('text', { x: W - P, y: P + 12, 'text-anchor': 'end', class: 'chart-lbl' });
+    maxLbl.textContent = `max ${formatUsd(g.max)}`;
+    const minLbl = svgEl('text', { x: W - P, y: Hh - P - 4, 'text-anchor': 'end', class: 'chart-lbl' });
+    minLbl.textContent = `min ${formatUsd(g.min)}`;
+    svg.append(maxLbl, minLbl);
+
+    // ukazatel při najetí / dotyku
+    const vline = svgEl('line', { y1: P, y2: Hh - P, class: 'chart-cursor', visibility: 'hidden' });
+    const dot = svgEl('circle', { r: '4.5', fill: col, stroke: '#0c0a1c', 'stroke-width': '2', visibility: 'hidden' });
+    svg.append(vline, dot);
+    const tip = el('div', { class: 'chart-tip', hidden: '' });
+    const move = (ev) => {
+      const rect = svg.getBoundingClientRect();
+      const x = ((ev.clientX - rect.left) / rect.width) * W;
+      let i = 0;
+      for (let k = 1; k < g.xy.length; k++) if (Math.abs(g.xy[k][0] - x) < Math.abs(g.xy[i][0] - x)) i = k;
+      const [px, py] = g.xy[i];
+      vline.setAttribute('x1', px);
+      vline.setAttribute('x2', px);
+      dot.setAttribute('cx', px);
+      dot.setAttribute('cy', py);
+      vline.setAttribute('visibility', 'visible');
+      dot.setAttribute('visibility', 'visible');
+      tip.hidden = false;
+      tip.textContent = `${shortDate.format(new Date(points[i].t))} · ${formatUsd(points[i].p)}`;
+      const left = (px / W) * rect.width;
+      tip.style.left = `${Math.min(Math.max(left, 70), rect.width - 70)}px`;
+    };
+    const leave = () => {
+      vline.setAttribute('visibility', 'hidden');
+      dot.setAttribute('visibility', 'hidden');
+      tip.hidden = true;
+    };
+    svg.addEventListener('pointermove', move);
+    svg.addEventListener('pointerdown', move);
+    svg.addEventListener('pointerleave', leave);
+    box.replaceChildren(svg, tip);
+  }
+
+  // ---------- novinka každou hodinu ----------
+  const hourNow = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+
+  function renderHeadline() {
+    const item = pickHourly(H.news);
+    H.newsHour = hourNow();
+    const link = $('#headline-link');
+    if (!item) {
+      $('#headline-text').textContent = 'Novinku se teď nepodařilo načíst. Mrkni na odkazy níže.';
+      $('#headline-src').textContent = '';
+      link.hidden = true;
+      return;
+    }
+    $('#headline-text').textContent = item.text;
+    $('#headline-src').textContent = `· Wikipedie${H.newsLang === 'en' ? ' (anglicky)' : ''}`;
+    if (item.url) {
+      link.href = item.url;
+      link.hidden = false;
+    } else link.hidden = true;
+  }
+
+  async function loadNews() {
+    const { lang, items } = await fetchNews();
+    H.newsAt = Date.now();
+    H.news = items;
+    H.newsLang = lang;
+    renderHeadline();
+  }
+
   // ---------- maily ----------
   async function loadMail() {
     const p = $('#mail-text');
     const num = $('#mail-num');
+    const grant = $('#mail-grant');
+    grant.hidden = true;
     if (!auth.granted(SCOPE_GMAIL)) {
       num.textContent = '–';
-      p.textContent = 'Počet mailů uvidíš, když při přihlášení povolíš Gmail (odhlas se a přihlas znovu).';
+      $('#mail-imp').hidden = true;
+      p.textContent = 'Pro počet nepřečtených mailů je potřeba jednou povolit přístup (jen počty, ne obsah).';
+      grant.hidden = false;
       return;
     }
     try {
-      const { unread, important } = await fetchMailCounts({ request });
+      const { unread, important } = await fetchRecentCounts({ request, n: MAIL_RECENT });
       p.textContent = mailText(unread, important);
       num.textContent = String(unread);
       const imp = Math.min(important, unread);
@@ -419,6 +581,7 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
       addTodo($('#todo-input').value);
       $('#todo-input').value = '';
     });
+    $('#mail-grant').addEventListener('click', () => auth.signIn());
     $('#cal-prev').addEventListener('click', () => moveMonth(-1));
     $('#cal-next').addEventListener('click', () => moveMonth(1));
     $('#cal-add').addEventListener('click', openEventDialog);
@@ -435,7 +598,10 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
       H.calYear = y;
       H.calMonth = m;
       bind();
-      setInterval(tickClock, 10000);
+      setInterval(() => {
+        tickClock();
+        if (H.news.length && H.newsHour !== hourNow()) renderHeadline();
+      }, 10000);
       renderWelcome();
       try {
         await initTodos(rootFiles);
@@ -455,6 +621,8 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
       }
       if (force || Date.now() - H.weatherAt > WEATHER_REFRESH_MS) loadWeather();
       if (force || Date.now() - H.cryptoAt > CRYPTO_REFRESH_MS) loadCrypto();
+      if (force || Date.now() - H.newsAt > 60 * 60000) loadNews();
+      else if (H.newsHour !== hourNow()) renderHeadline(); // nová hodina = nová zpráva
     },
 
     isTodoFile: (id) => id === H.todoFileId,

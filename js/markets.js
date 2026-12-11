@@ -30,6 +30,7 @@ export function buildCryptoUrl() {
 
 export function parseCrypto(json) {
   return COINS.filter((c) => json?.[c.id]?.usd != null).map((c) => ({
+    id: c.id,
     symbol: c.symbol,
     name: c.name,
     usd: json[c.id].usd,

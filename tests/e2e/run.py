@@ -86,6 +86,16 @@ def handle(route, request):
                 {'summary': 'Maturita – ústní', 'start': {'date': TOMORROW}, 'htmlLink': 'https://calendar.google.com/x'},
                 {'summary': 'Brigáda', 'start': {'dateTime': IN5 + 'T09:00:00+01:00'}, 'htmlLink': 'https://calendar.google.com/y'},
             ]})
+        if path == '/gmail/v1/users/me/messages':
+            labels = sorted(qs.get('labelIds', []))
+            n = int(qs.get('maxResults', ['100'])[0])
+            if labels == ['INBOX']:
+                ids = ['m%d' % i for i in range(1, 80)][:n]
+            elif labels == ['INBOX', 'UNREAD']:
+                ids = ['m2', 'm5', 'm9', 'm70']
+            else:
+                ids = ['m5', 'm70']
+            return ok({'messages': [{'id': i} for i in ids]})
         if path.startswith('/gmail/v1/users/me/labels/'):
             return ok({'id': path.rsplit('/', 1)[1], 'messagesUnread': 7 if path.endswith('INBOX') else 2})
         if path == '/drive/v3/changes/startPageToken':
@@ -152,7 +162,7 @@ def check(name, cond, detail=''):
     results.append((name, bool(cond)))
     print(('PASS ' if cond else 'FAIL ') + name + (('  -- ' + str(detail)) if not cond and detail else ''), flush=True)
 
-SCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.labels'
+SCOPE = 'https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/gmail.metadata'
 TOKEN_INIT = """
 localStorage.setItem('poznamky.token', JSON.stringify({token:'FAKE', expiresAt: Date.now() + %d, scope: '""" + SCOPE + """'}));
 localStorage.setItem('poznamky.wasSignedIn','1');
@@ -173,12 +183,31 @@ CRYPTO = {'bitcoin': {'usd': 97123.4, 'usd_24h_change': 2.51}, 'ethereum': {'usd
           'solana': {'usd': 210.3, 'usd_24h_change': 0.01}}
 
 def crypto(route, request):
+    if '/market_chart' in request.url:
+        coin = request.url.split('/coins/')[1].split('/')[0]
+        base = {'bitcoin': 90000, 'ethereum': 3000, 'solana': 180}[coin]
+        t0 = 1_757_000_000_000
+        prices = [[t0 + i * 86400000, base * (1 + 0.15 * __import__('math').sin(i / 9) + i * 0.002)] for i in range(91)]
+        return route.fulfill(status=200, content_type='application/json', body=json.dumps({'prices': prices}))
     route.fulfill(status=200, content_type='application/json', body=json.dumps(CRYPTO))
+
+NEWS = {'news': [
+    {'story': '<!--Dec 10--> A <b>first</b> news item.', 'links': [{'content_urls': {'desktop': {'page': 'https://en.wikipedia.org/wiki/A'}}}]},
+    {'story': 'Second news item.', 'links': []},
+    {'story': 'Third news item.', 'links': []},
+]}
+
+def wiki(route, request):
+    if request.url.startswith('https://cs.'):
+        # česká Wikipedie feed má, ale bez rubriky „news“
+        return route.fulfill(status=200, content_type='application/json', body=json.dumps({'mostread': {}}))
+    route.fulfill(status=200, content_type='application/json', body=json.dumps(NEWS))
 
 def add_routes(ctx):
     ctx.route(re.compile(r'https://(www|gmail)\.googleapis\.com/.*'), handle)
     ctx.route(re.compile(r'https://api\.open-meteo\.com/.*'), weather)
     ctx.route(re.compile(r'https://api\.coingecko\.com/.*'), crypto)
+    ctx.route(re.compile(r'https://(cs|en)\.wikipedia\.org/.*'), wiki)
 
 IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1'
 ANDROID_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36'
@@ -222,8 +251,29 @@ with sync_playwright() as p:
     check('varování: sněhová bouře zítra', 'Zítra: sněhová bouře' in A.inner_text('#weather-alerts'), A.inner_text('#weather-alerts'))
     check('zajímavost dne', len(A.inner_text('#fact')) > 10)
     A.wait_for_function("document.querySelector('#mail-text').textContent.startsWith('Máte')")
-    check('maily', A.inner_text('#mail-text') == 'Máte 7 nových nepřečtených mailů, důležité jsou 2.', A.inner_text('#mail-text'))
-    check('maily: velké číslo', A.inner_text('#mail-num') == '7')
+    check('maily z posledních 50', A.inner_text('#mail-text') == 'Máte 3 nové nepřečtené maily, důležitý je 1.', A.inner_text('#mail-text'))
+    check('maily: velké číslo', A.inner_text('#mail-num') == '3')
+
+    # novinka z Wikipedie (cs nemá -> en)
+    A.wait_for_function("document.querySelector('#headline-text').textContent.includes('news item')")
+    ht = A.inner_text('#headline-text')
+    check('novinka se vypíše (bez HTML)', ht in ('A first news item.', 'Second news item.', 'Third news item.') and '<' not in ht, ht)
+    check('novinka: zdroj anglická Wikipedie', 'anglicky' in A.inner_text('#headline-src'))
+
+    # graf BTC za 3 měsíce
+    A.locator('#crypto-list li.clickable').first.click()
+    A.wait_for_selector('#dlg-chart[open] .chart-svg path')
+    check('graf: otevře se s čarou', A.locator('#chart-box .chart-svg path').count() == 2)
+    check('graf: cena a změna', A.inner_text('#chart-price').startswith('$') and '%' in A.inner_text('#chart-chg'))
+    box = A.locator('#chart-box .chart-svg').bounding_box()
+    A.mouse.move(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
+    check('graf: ukazatel při najetí', A.is_visible('.chart-tip') and '$' in A.inner_text('.chart-tip'))
+    A.screenshot(path=OUT + '/chart.png')
+    A.locator('#chart-tabs button', has_text='ETH').click()
+    A.wait_for_function("document.querySelector('#chart-price').textContent.startsWith('$3')")
+    check('graf: přepnutí na ETH', True)
+    A.keyboard.press('Escape')
+    A.wait_for_selector('#dlg-chart', state='hidden')
     check('měsíční kalendář: 7 sloupců + dny', A.locator('#cal-grid .cal-cell').count() in (35, 42))
     check('měsíc v nadpisu', re.search(r'[a-zá-ž]+ \d{4}', A.inner_text('#cal-title').lower()) is not None, A.inner_text('#cal-title'))
 
@@ -374,6 +424,16 @@ with sync_playwright() as p:
     check('Android: tlačítko Výplatní lístek skryté', not D.is_visible('.tools .js-payslip-app'))
     ctxD.close()
 
+    # --- token bez Gmailu: nabídne povolení ---
+    ctxG = browser.new_context(bypass_csp=True, service_workers='block')
+    add_routes(ctxG)
+    ctxG.add_init_script(TOKEN_INIT.replace(' https://www.googleapis.com/auth/gmail.metadata', '') % 3600_000)
+    G = ctxG.new_page()
+    G.goto(APP)
+    G.wait_for_selector('#mail-grant:not([hidden])')
+    check('bez oprávnění Gmailu: tlačítko Povolit', G.is_visible('#mail-grant'))
+    ctxG.close()
+
     # --- vypršení přihlášení uprostřed psaní ---
     ctxE, E, errE = new_device(browser, ttl_ms=40_000)  # vyprší za 10 s (30 s rezerva)
     E.wait_for_selector('#note-list li:has-text("Elektro-zapojení")')
@@ -408,7 +468,8 @@ with sync_playwright() as p:
     C.on('pageerror', lambda e: cerr.append(str(e)))
     C.goto(APP)
     C.wait_for_selector('#crypto-list li .sym')
-    C.wait_for_selector('#mail-num:text("7")')
+    C.wait_for_selector('#mail-num:text("3")')
+    C.wait_for_selector('#headline-text:has-text("news item")')
     C.wait_for_selector('#weather-line:has-text("Praha")')
     C.wait_for_timeout(1500)
     C.screenshot(path=OUT + '/home-csp.png', full_page=True)

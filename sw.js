@@ -1,6 +1,6 @@
 // Service worker: ukládá jen soubory samotné stránky, aby se rychle otevírala.
 // Data (poznámky, soubory, kalendář) jdou vždy rovnou z Googlu a NEukládají se sem.
-const CACHE = 'poznamky-v4';
+const CACHE = 'poznamky-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -11,12 +11,14 @@ const ASSETS = [
   './js/api.js',
   './js/auth.js',
   './js/calendar.js',
+  './js/chart.js',
   './js/config.js',
   './js/drafts.js',
   './js/drive.js',
   './js/gmail.js',
   './js/home-ui.js',
   './js/markets.js',
+  './js/news.js',
   './js/todos.js',
   './js/weather.js',
   './js/welcome.js',

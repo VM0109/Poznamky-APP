@@ -5,8 +5,9 @@ export const CLIENT_ID =
 
 export const SCOPE_DRIVE = 'https://www.googleapis.com/auth/drive.file';
 export const SCOPE_CALENDAR = 'https://www.googleapis.com/auth/calendar.events';
-// jen štítky: stránka vidí počty nepřečtených, NE obsah mailů
-export const SCOPE_GMAIL = 'https://www.googleapis.com/auth/gmail.labels';
+// metadata: stránka nemůže číst obsah mailů; stahuje jen ID zpráv kvůli počtu nepřečtených
+export const SCOPE_GMAIL = 'https://www.googleapis.com/auth/gmail.metadata';
+export const MAIL_RECENT = 50; // počítá se jen z posledních 50 mailů
 
 export const SCOPES = [SCOPE_DRIVE, SCOPE_CALENDAR, SCOPE_GMAIL].join(' ');
 // bez Drivu stránka nefunguje; kalendář a Gmail jde při přihlášení odškrtnout

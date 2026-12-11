@@ -1,7 +1,25 @@
-// Počet nepřečtených mailů. Používá jen oprávnění ke štítkům (gmail.labels):
-// stránka vidí čísla, ale nemůže číst obsah ani předměty mailů.
+// Počet nepřečtených mailů mezi posledními N v doručené poště.
+// Oprávnění gmail.metadata: stránka nemůže číst obsah mailů. Stahuje jen ID zpráv
+// (fields=messages(id)), takže ani předměty a odesílatele si nevyžádá.
 
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me/labels';
+const MSG = 'https://gmail.googleapis.com/gmail/v1/users/me/messages';
+
+async function listIds(request, labels, n) {
+  const p = new URLSearchParams({ maxResults: String(n), fields: 'messages(id)' });
+  for (const l of labels) p.append('labelIds', l);
+  const r = await request(`${MSG}?${p}`);
+  return new Set((r?.messages || []).map((m) => m.id));
+}
+
+/** { unread, important, total } jen mezi posledními n maily v doručené poště. */
+export async function fetchRecentCounts({ request, n = 50 }) {
+  const recent = await listIds(request, ['INBOX'], n);
+  const unread = await listIds(request, ['INBOX', 'UNREAD'], n);
+  const important = await listIds(request, ['INBOX', 'UNREAD', 'IMPORTANT'], n);
+  const count = (set) => [...set].filter((id) => recent.has(id)).length;
+  return { unread: count(unread), important: count(important), total: recent.size };
+}
 
 export async function fetchMailCounts({ request }) {
   const inbox = await request(`${API}/INBOX`);

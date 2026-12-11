@@ -16,8 +16,8 @@ test('parseCrypto: pořadí podle seznamu, chybějící vynechá', () => {
     bitcoin: { usd: 97123.4, usd_24h_change: 2.5 },
   });
   assert.deepEqual(r, [
-    { symbol: 'BTC', name: 'Bitcoin', usd: 97123.4, change: 2.5 },
-    { symbol: 'ETH', name: 'Ethereum', usd: 3500.5, change: -1.234 },
+    { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', usd: 97123.4, change: 2.5 },
+    { id: 'ethereum', symbol: 'ETH', name: 'Ethereum', usd: 3500.5, change: -1.234 },
   ]);
 });
 

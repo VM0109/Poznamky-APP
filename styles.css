@@ -534,3 +534,39 @@ html, body {
   .col-folders { padding: 14px 12px; }
   .welcome-title { font-size: 26px; }
 }
+
+/* ---------- novinka ---------- */
+.headline {
+  padding: 12px 14px; margin-bottom: 10px; border-radius: 12px;
+  background: linear-gradient(135deg, rgba(96, 165, 250, 0.12), rgba(124, 92, 255, 0.08));
+  border: 1px solid rgba(96, 165, 250, 0.22);
+}
+.headline-label { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; color: #93c5fd; display: flex; align-items: center; gap: 6px; }
+.headline-label .muted { font-weight: 400; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: #fb7185; box-shadow: 0 0 8px #fb7185; animation: pulse 1.2s infinite alternate; }
+.headline-text { margin: 0; line-height: 1.5; color: var(--text); }
+.headline-link { display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 500; color: #93c5fd; text-decoration: none; }
+.headline-link:hover { text-decoration: underline; }
+
+/* ---------- klikací mince + graf ---------- */
+.ticker li.clickable { cursor: pointer; transition: border-color .15s, background .15s, transform .1s; }
+.ticker li.clickable:hover { border-color: rgba(124, 92, 255, 0.45); background: rgba(124, 92, 255, 0.1); }
+.ticker li.clickable:active { transform: translateY(1px); }
+.chip.down { color: #fb7185; background: rgba(251, 113, 133, 0.12); }
+.dlg-chart { width: min(94vw, 720px); padding: 18px 20px; }
+.chart-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.chart-tabs { display: flex; gap: 6px; }
+.chart-meta { display: flex; align-items: center; gap: 10px; margin: 14px 0 6px; flex-wrap: wrap; }
+.chart-price { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.chart-box { position: relative; min-height: 200px; display: grid; place-items: center; }
+.chart-svg { width: 100%; height: auto; display: block; touch-action: none; }
+.chart-grid { stroke: rgba(255, 255, 255, 0.06); stroke-width: 1; }
+.chart-lbl { fill: var(--muted); font-size: 11px; font-family: var(--sans); }
+.chart-cursor { stroke: rgba(255, 255, 255, 0.25); stroke-width: 1; stroke-dasharray: 3 3; }
+.chart-tip {
+  position: absolute; top: 4px; transform: translateX(-50%); pointer-events: none;
+  background: var(--panel-solid); border: 1px solid var(--line-2); border-radius: 8px; padding: 4px 8px;
+  font-size: 12px; white-space: nowrap; box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+.chart-foot { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+.mail-tile #mail-grant { margin-top: 10px; }

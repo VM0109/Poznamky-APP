@@ -7,7 +7,7 @@
   <meta name="description" content="Moje poznámky a soubory na Google Drivu">
   <meta name="theme-color" content="#0c0a1c">
   <meta name="color-scheme" content="dark">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://gmail.googleapis.com https://api.open-meteo.com https://api.coingecko.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://gmail.googleapis.com https://api.open-meteo.com https://api.coingecko.com https://cs.wikipedia.org https://en.wikipedia.org; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
@@ -99,14 +99,15 @@
 
           <!-- maily -->
           <article class="card tile mail-tile" data-area="mail">
-            <div class="card-head"><div class="ch"><span class="ibadge v"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><div><h2>Pošta</h2><p class="ch-sub">Doručená pošta v Gmailu</p></div></div><a class="btn ghost small" href="https://mail.google.com/" target="_blank" rel="noopener">Gmail ↗</a></div>
-            <div class="stat"><span id="mail-num" class="stat-num">–</span><span class="stat-label">nepřečtených</span><span id="mail-imp" class="chip" hidden></span></div>
+            <div class="card-head"><div class="ch"><span class="ibadge v"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><div><h2>Pošta</h2><p class="ch-sub">Posledních 50 mailů v doručené poště</p></div></div><a class="btn ghost small" href="https://mail.google.com/" target="_blank" rel="noopener">Gmail ↗</a></div>
+            <div class="stat"><span id="mail-num" class="stat-num">–</span><span class="stat-label">nepřečtených z 50</span><span id="mail-imp" class="chip" hidden></span></div>
             <p id="mail-text" class="mail-text">Načítám…</p>
+            <button id="mail-grant" class="btn primary small" type="button" hidden>Povolit počítání mailů</button>
           </article>
 
           <!-- trhy -->
           <article class="card tile" data-area="market">
-            <div class="card-head"><div class="ch"><span class="ibadge g"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><div><h2>Trhy</h2><p class="ch-sub">Krypto živě, akcie odkazy</p></div></div><span id="crypto-time" class="muted small"></span></div>
+            <div class="card-head"><div class="ch"><span class="ibadge g"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><div><h2>Trhy</h2><p class="ch-sub">Klikni na minci pro graf 3 měsíců</p></div></div><span id="crypto-time" class="muted small"></span></div>
             <ul id="crypto-list" class="ticker"><li class="muted">Načítám…</li></ul>
             <div class="link-group"><span class="link-label">Akcie</span><div id="stock-links" class="links"></div></div>
             <div class="link-group"><span class="link-label">Krypto</span><div id="crypto-links" class="links"></div></div>
@@ -115,7 +116,12 @@
 
           <!-- zprávy -->
           <article class="card tile" data-area="news">
-            <div class="card-head"><div class="ch"><span class="ibadge b"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><h2>Dění ve světě</h2><p class="ch-sub">Zprávy a výročí</p></div></div></div>
+            <div class="card-head"><div class="ch"><span class="ibadge b"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><h2>Dění ve světě</h2><p class="ch-sub">Novinka se mění každou hodinu</p></div></div></div>
+            <div id="headline" class="headline">
+              <p class="headline-label"><span class="live-dot"></span> Právě teď <span id="headline-src" class="muted"></span></p>
+              <p id="headline-text" class="headline-text">Načítám…</p>
+              <a id="headline-link" class="headline-link" target="_blank" rel="noopener" hidden>Číst víc ↗</a>
+            </div>
             <div id="news-links" class="news-links"></div>
           </article>
 
@@ -217,6 +223,20 @@
         <button value="ok" class="btn primary" type="submit">Uložit do kalendáře</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="dlg-chart" class="dlg dlg-chart">
+    <div class="chart-head">
+      <div id="chart-tabs" class="chart-tabs" role="tablist"></div>
+      <form method="dialog"><button class="btn ghost small" aria-label="Zavřít">✕</button></form>
+    </div>
+    <div class="chart-meta">
+      <span id="chart-price" class="chart-price"></span>
+      <span id="chart-chg" class="chip"></span>
+      <span class="muted small">za 3 měsíce</span>
+    </div>
+    <div id="chart-box" class="chart-box"><p class="muted">Načítám…</p></div>
+    <div class="chart-foot muted tiny"><span id="chart-from"></span><span>Zdroj: CoinGecko · jen se zobrazí</span><span id="chart-to"></span></div>
   </dialog>
 
   <div id="toast" class="toast" hidden></div>
