@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Moje poznámky</title>
   <meta name="description" content="Moje poznámky a soubory na Google Drivu">
-  <meta name="theme-color" content="#0b0e14">
+  <meta name="theme-color" content="#0c0a1c">
   <meta name="color-scheme" content="dark">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://www.googleapis.com https://oauth2.googleapis.com https://gmail.googleapis.com https://api.open-meteo.com https://api.coingecko.com; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
@@ -36,6 +36,7 @@
     <header class="topbar">
       <button id="btn-back" class="icon-btn" type="button" aria-label="Zpět" hidden>‹</button>
       <h1 id="title" class="title">Moje poznámky</h1>
+      <span id="date-pill" class="date-pill desktop-only"></span>
       <span id="sync" class="sync" data-state="busy" role="status">
         <span class="dot"></span><span class="label">Načítám…</span>
       </span>
@@ -54,6 +55,11 @@
     <main id="layout" class="layout" data-view="home">
       <!-- Složky + kalendář -->
       <aside class="col col-folders">
+        <div class="brand">
+          <span class="brand-mark">P</span>
+          <div><div class="brand-name">Poznámky</div><div class="brand-sub">Můj prostor</div></div>
+        </div>
+        <p class="nav-label">Přehled</p>
         <ul class="list nav-home"><li id="nav-home"><span class="ico">🏠</span><span class="name">Domů</span></li></ul>
         <div class="col-head">
           <h2>Složky</h2>
@@ -79,7 +85,8 @@
           <article class="card hero" data-area="hero">
             <div class="hero-left">
               <p id="welcome-date" class="eyebrow"></p>
-              <h2 id="welcome-title" class="welcome-title">Ahoj!</h2>
+              <h2 id="welcome-title" class="welcome-title">Ahoj</h2>
+              <p class="hero-sub">Tady je přehled toho, co tě dnes čeká.</p>
               <p class="fact"><span class="fact-tag">Zajímavost dne</span> <span id="fact"></span></p>
             </div>
             <div class="hero-right">
@@ -92,14 +99,14 @@
 
           <!-- maily -->
           <article class="card tile mail-tile" data-area="mail">
-            <div class="card-head"><h2>Pošta</h2><a class="btn ghost small" href="https://mail.google.com/" target="_blank" rel="noopener">Gmail ↗</a></div>
-            <div class="stat"><span id="mail-num" class="stat-num">–</span><span class="stat-label">nepřečtených</span></div>
+            <div class="card-head"><div class="ch"><span class="ibadge v"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span><div><h2>Pošta</h2><p class="ch-sub">Doručená pošta v Gmailu</p></div></div><a class="btn ghost small" href="https://mail.google.com/" target="_blank" rel="noopener">Gmail ↗</a></div>
+            <div class="stat"><span id="mail-num" class="stat-num">–</span><span class="stat-label">nepřečtených</span><span id="mail-imp" class="chip" hidden></span></div>
             <p id="mail-text" class="mail-text">Načítám…</p>
           </article>
 
           <!-- trhy -->
           <article class="card tile" data-area="market">
-            <div class="card-head"><h2>Trhy</h2><span id="crypto-time" class="muted small"></span></div>
+            <div class="card-head"><div class="ch"><span class="ibadge g"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg></span><div><h2>Trhy</h2><p class="ch-sub">Krypto živě, akcie odkazy</p></div></div><span id="crypto-time" class="muted small"></span></div>
             <ul id="crypto-list" class="ticker"><li class="muted">Načítám…</li></ul>
             <div class="link-group"><span class="link-label">Akcie</span><div id="stock-links" class="links"></div></div>
             <div class="link-group"><span class="link-label">Krypto</span><div id="crypto-links" class="links"></div></div>
@@ -108,13 +115,13 @@
 
           <!-- zprávy -->
           <article class="card tile" data-area="news">
-            <div class="card-head"><h2>Dění ve světě</h2></div>
+            <div class="card-head"><div class="ch"><span class="ibadge b"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></span><div><h2>Dění ve světě</h2><p class="ch-sub">Zprávy a výročí</p></div></div></div>
             <div id="news-links" class="news-links"></div>
           </article>
 
           <!-- úkoly -->
           <article class="card" data-area="todo">
-            <div class="card-head"><h2>Úkoly</h2><span id="todo-count" class="muted small"></span></div>
+            <div class="card-head"><div class="ch"><span class="ibadge a"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/></svg></span><div><h2>Úkoly</h2><p class="ch-sub">Co je potřeba udělat</p></div></div><span id="todo-count" class="chip"></span></div>
             <form id="todo-form" class="todo-form">
               <input id="todo-input" placeholder="Co je potřeba udělat…" autocomplete="off" maxlength="300" aria-label="Nový úkol">
               <button class="btn primary small" type="submit">Přidat</button>
@@ -136,7 +143,7 @@
 
           <!-- nadcházející akce -->
           <article class="card" data-area="up">
-            <div class="card-head"><h2>Nadcházející akce</h2></div>
+            <div class="card-head"><div class="ch"><span class="ibadge r"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><h2>Nadcházející akce</h2><p class="ch-sub">Příštích 14 dní</p></div></div></div>
             <ul id="cal-list" class="cal-list"><li class="muted">Načítám…</li></ul>
           </article>
         </div>

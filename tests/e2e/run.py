@@ -83,8 +83,8 @@ def handle(route, request):
             return ok(ev)
         if 'calendar/v3' in path:
             return ok({'items': cal_created + [
-                {'summary': 'Maturita – ústní', 'start': {'date': '2026-12-10'}, 'htmlLink': 'https://calendar.google.com/x'},
-                {'summary': 'Brigáda', 'start': {'dateTime': '2026-12-14T09:00:00+01:00'}, 'htmlLink': 'https://calendar.google.com/y'},
+                {'summary': 'Maturita – ústní', 'start': {'date': TOMORROW}, 'htmlLink': 'https://calendar.google.com/x'},
+                {'summary': 'Brigáda', 'start': {'dateTime': IN5 + 'T09:00:00+01:00'}, 'htmlLink': 'https://calendar.google.com/y'},
             ]})
         if path.startswith('/gmail/v1/users/me/labels/'):
             return ok({'id': path.rsplit('/', 1)[1], 'messagesUnread': 7 if path.endswith('INBOX') else 2})
@@ -139,6 +139,12 @@ def remote_edit(fid, text):
 
 def find(name):
     return next(f for f in files.values() if f['name'] == name and not f['trashed'])
+
+# data kalendáře podle dnešního data (Praha), ať test funguje kdykoli
+_today = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=1))).date()
+TODAY = _today.isoformat()
+TOMORROW = (_today + datetime.timedelta(days=1)).isoformat()
+IN5 = (_today + datetime.timedelta(days=5)).isoformat()
 
 # ---------------- test ----------------
 results = []
@@ -205,7 +211,7 @@ with sync_playwright() as p:
 
     # ---------- Domů ----------
     check('poprvé se otevře Domů', A.get_attribute('#layout', 'data-view') == 'home')
-    check('uvítání má pozdrav a datum', A.inner_text('#welcome-title').endswith('!') and 'prosince' in A.inner_text('#welcome-date').lower())
+    check('uvítání má pozdrav a datum', A.inner_text('#welcome-title').startswith('Dobr') and len(A.inner_text('#welcome-date')) > 5)
     check('hodiny běží', re.match(r'^\d{1,2}:\d{2}$', A.inner_text('#clock')) is not None, A.inner_text('#clock'))
     A.wait_for_function("document.querySelectorAll('#crypto-list li .sym').length === 3")
     tick = A.inner_text('#crypto-list')
@@ -219,7 +225,7 @@ with sync_playwright() as p:
     check('maily', A.inner_text('#mail-text') == 'Máte 7 nových nepřečtených mailů, důležité jsou 2.', A.inner_text('#mail-text'))
     check('maily: velké číslo', A.inner_text('#mail-num') == '7')
     check('měsíční kalendář: 7 sloupců + dny', A.locator('#cal-grid .cal-cell').count() in (35, 42))
-    check('měsíc v nadpisu', 'prosinec 2026' in A.inner_text('#cal-title').lower(), A.inner_text('#cal-title'))
+    check('měsíc v nadpisu', re.search(r'[a-zá-ž]+ \d{4}', A.inner_text('#cal-title').lower()) is not None, A.inner_text('#cal-title'))
 
     # úkoly
     A.fill('#todo-input', 'Koupit pájku')
@@ -244,15 +250,15 @@ with sync_playwright() as p:
     check('splnění + barva uložené', saved['Koupit pájku']['done'] is True and saved['Koupit pájku']['color'] == '#f59e0b', saved)
 
     # přidání akce
-    A.locator('#cal-grid .cal-cell[aria-label="2026-12-18"]').click()
+    A.locator(f'#cal-grid .cal-cell[aria-label="{TODAY}"]').click()
     A.click('#cal-add')
     A.fill('#ev-title', 'Vánoční večírek')
     A.fill('#ev-from', '18:00')
     A.fill('#ev-to', '22:00')
     A.locator('#dlg-event button[value=ok]').click()
     A.wait_for_function("document.querySelector('#cal-day').textContent.includes('Vánoční večírek')", timeout=8000)
-    check('akce poslaná do Google Kalendáře', cal_created and cal_created[0]['start'] == {'dateTime': '2026-12-18T18:00:00', 'timeZone': 'Europe/Prague'}, cal_created)
-    check('akce vidět v kalendáři u dne', A.locator('#cal-grid .cal-cell[aria-label="2026-12-18"] .dots i').count() >= 1)
+    check('akce poslaná do Google Kalendáře', cal_created and cal_created[0]['start'] == {'dateTime': TODAY + 'T18:00:00', 'timeZone': 'Europe/Prague'}, cal_created)
+    check('akce vidět v kalendáři u dne', A.locator(f'#cal-grid .cal-cell[aria-label="{TODAY}"] .dots i').count() >= 1)
     A.screenshot(path=OUT + '/home-desktop.png', full_page=True)
 
     # přechod do složky

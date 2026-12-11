@@ -196,3 +196,10 @@ test('hasAllScopes', () => {
   assert.equal(hasAllScopes('a b', 'a c'), false);
   assert.equal(hasAllScopes(undefined, 'a'), false);
 });
+
+import { weekText } from '../js/welcome.js';
+test('weekText: ISO týden', () => {
+  assert.equal(weekText(new Date('2026-12-11T10:00:00+01:00')), 'Týden 50 · 2026');
+  assert.equal(weekText(new Date('2027-01-01T10:00:00+01:00')), 'Týden 53 · 2026');
+  assert.equal(weekText(new Date('2026-01-01T10:00:00+01:00')), 'Týden 1 · 2026');
+});

@@ -81,3 +81,17 @@ export const FACTS = [
   'Mount Everest stále roste – o několik milimetrů ročně.',
   'Kondenzátor a cívka „ukládají“ energii: kondenzátor v elektrickém poli, cívka v magnetickém.',
 ];
+
+/** „Týden 50 · 2026“ – číslo týdne podle ISO (pondělí je první den). */
+export function weekText(now = new Date()) {
+  const [y, m, d] = dayFmt.format(now).split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  const wd = (date.getUTCDay() + 6) % 7; // pondělí = 0
+  date.setUTCDate(date.getUTCDate() - wd + 3); // čtvrtek téhož týdne
+  const weekYear = date.getUTCFullYear();
+  const firstThursday = new Date(Date.UTC(weekYear, 0, 4));
+  const ftWd = (firstThursday.getUTCDay() + 6) % 7;
+  firstThursday.setUTCDate(firstThursday.getUTCDate() - ftWd + 3);
+  const week = 1 + Math.round((date - firstThursday) / (7 * 86400000));
+  return `Týden ${week} · ${weekYear}`;
+}

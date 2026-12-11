@@ -1,6 +1,6 @@
 // Service worker: ukládá jen soubory samotné stránky, aby se rychle otevírala.
 // Data (poznámky, soubory, kalendář) jdou vždy rovnou z Googlu a NEukládají se sem.
-const CACHE = 'poznamky-v3';
+const CACHE = 'poznamky-v4';
 const ASSETS = [
   './',
   './index.html',

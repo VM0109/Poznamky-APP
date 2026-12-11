@@ -19,7 +19,7 @@ Adresa: **https://vm0109.github.io/Poznamky-APP/**
   - **Trhy** – živé ceny BTC, ETH, SOL (CoinGecko, jen se zobrazí) + odkazy na akcie a krypto
   - **Dění ve světě** – odkazy na ČT24, iROZHLAS, ČHMÚ, Reuters, Wikipedii
   - velké hodiny
-- tmavý vzhled; barvu zvýraznění změníš v `styles.css` hned nahoře (`--accent`)
+- tmavý fialový vzhled ve stylu moderního dashboardu; hlavní barvu změníš v `styles.css` hned nahoře (`--accent`)
 - poznámky (obyčejný text) rozdělené do složek
 - nahrávání souborů do 50 MB (PDF, Word, Excel, PowerPoint, obrázky…), i přetažením myší
 - synchronizace mezi zařízeními každé 3 vteřiny

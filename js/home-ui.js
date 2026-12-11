@@ -1,7 +1,7 @@
 // Hlavní stránka (Domů): uvítání + počasí, maily, úkoly, měsíční kalendář, nadcházející akce.
 import { SCOPE_CALENDAR, SCOPE_GMAIL, CAL_REFRESH_MS, TIME_ZONE } from './config.js';
 import { AuthError, NetworkError } from './api.js';
-import { greeting, dateText, factOfDay, NEWS_LINKS } from './welcome.js';
+import { greeting, dateText, factOfDay, weekText, NEWS_LINKS } from './welcome.js';
 import { fetchWeather, weatherText, weatherAlerts } from './weather.js';
 import { fetchMailCounts, mailText } from './gmail.js';
 import { fetchCrypto, formatUsd, formatChange, changeClass, MARKET_LINKS } from './markets.js';
@@ -58,10 +58,12 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
   // ---------- uvítání + počasí ----------
   function renderWelcome() {
     const now = new Date();
-    $('#welcome-title').textContent = `${greeting(now)}!`;
+    $('#welcome-title').textContent = `${greeting(now)} 👋`;
     $('#welcome-date').textContent = dateText(now);
     $('#fact').textContent = factOfDay(now);
     tickClock();
+    const pill = $('#date-pill');
+    if (pill) pill.textContent = weekText(now);
     $('#news-links').replaceChildren(
       ...NEWS_LINKS.map((l) => el('a', { href: l.url, target: '_blank', rel: 'noopener' }, l.title))
     );
@@ -119,6 +121,11 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
       const { unread, important } = await fetchMailCounts({ request });
       p.textContent = mailText(unread, important);
       num.textContent = String(unread);
+      const imp = Math.min(important, unread);
+      const chip = $('#mail-imp');
+      chip.hidden = unread === 0;
+      chip.textContent = imp ? `${imp} důležit${imp === 1 ? 'ý' : imp <= 4 ? 'é' : 'ých'}` : 'nic důležitého';
+      chip.className = `chip ${imp ? 'warn' : 'ok'}`;
     } catch (err) {
       if (err instanceof AuthError) return;
       if (err instanceof NetworkError) p.textContent = 'Bez internetu – počet mailů nevím.';
