@@ -128,8 +128,19 @@
           <!-- úkoly -->
           <article class="card" data-area="todo">
             <div class="card-head"><div class="ch"><span class="ibadge a"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m8 12 3 3 5-6"/></svg></span><div><h2>Úkoly</h2><p class="ch-sub">Co je potřeba udělat</p></div></div><span id="todo-count" class="chip"></span></div>
+            <div class="todo-progress">
+              <div class="bar"><i id="todo-bar"></i></div>
+              <span id="todo-prog" class="muted small"></span>
+            </div>
+            <div id="todo-filters" class="todo-filters" role="tablist">
+              <button type="button" class="fchip" data-f="all">Vše</button>
+              <button type="button" class="fchip" data-f="today">Dnes</button>
+              <button type="button" class="fchip" data-f="week">Tento týden</button>
+              <button type="button" class="fchip" data-f="done">Hotové</button>
+            </div>
             <form id="todo-form" class="todo-form">
               <input id="todo-input" placeholder="Co je potřeba udělat…" autocomplete="off" maxlength="300" aria-label="Nový úkol">
+              <input id="todo-due" type="date" aria-label="Termín (nepovinný)" title="Termín (nepovinný)">
               <button class="btn primary small" type="submit">Přidat</button>
             </form>
             <ul id="todo-list" class="todo-list"></ul>

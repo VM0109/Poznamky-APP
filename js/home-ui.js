@@ -7,7 +7,7 @@ import { fetchRecentCounts, mailText } from './gmail.js';
 import { fetchChart, chartGeometry, periodChange } from './chart.js';
 import { fetchNews, pickHourly } from './news.js';
 import { fetchCrypto, formatUsd, formatChange, changeClass, MARKET_LINKS, COINS } from './markets.js';
-import { TODO_FILE, TODO_COLORS, createTodo, mergeTodos, sortTodos } from './todos.js';
+import { TODO_FILE, TODO_COLORS, createTodo, mergeTodos, dueInfo, filterTodos, progress, getTags, setTag } from './todos.js';
 import {
   fetchUpcoming,
   fetchRange,
@@ -43,6 +43,7 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
     todoAgain: false,
     todoTimer: null,
     openPalette: null,
+    todoFilter: localStorage.getItem('poznamky.todoFilter') || 'all',
     calYear: 0,
     calMonth: 0,
     calSelected: todayIso(),
@@ -334,7 +335,8 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
     const remote = parseTodos(text);
     const merged = mergeTodos(H.todos, remote);
     H.todoBase = modifiedTime;
-    const localNewer = JSON.stringify(sortTodos(merged)) !== JSON.stringify(sortTodos(remote));
+    const sig = (l) => l.map((t) => `${t.id}:${t.updatedAt}`).sort().join('|');
+    const localNewer = sig(merged) !== sig(remote);
     H.todos = merged;
     cacheTodos();
     renderTodos();
@@ -382,65 +384,120 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
     scheduleTodoSave();
   }
 
-  function addTodo(text) {
+  function addTodo(text, due) {
     if (!text.trim()) return;
-    H.todos = [...H.todos, createTodo(text)];
+    H.todos = [...H.todos, { ...createTodo(text), due: due || null }];
     cacheTodos();
     renderTodos();
     scheduleTodoSave();
   }
 
-  function todoItem(t) {
+  function renameTag(color, name) {
+    H.todos = setTag(H.todos, color, name);
+    cacheTodos();
+    renderTodos();
+    scheduleTodoSave();
+  }
+
+  function todoItem(t, tags, today) {
     const li = el('li', { class: `todo${t.done ? ' done' : ''}` });
     if (t.color) li.style.setProperty('--c', t.color);
     const check = el('input', { type: 'checkbox', 'aria-label': 'Splněno' });
     check.checked = t.done;
     check.addEventListener('change', () => updateTodo(t.id, { done: check.checked }));
-    const text = el('span', { class: 'todo-text', title: 'Klikni pro úpravu' }, t.text);
+    const text = el('span', { class: 'todo-text', title: 'Klikni pro úpravu textu' }, t.text);
     text.addEventListener('click', async () => {
       const v = await ask({ title: 'Upravit úkol', value: t.text, okText: 'Uložit' });
       if (v && v !== t.text) updateTodo(t.id, { text: v });
     });
-    const dot = el('button', { class: 'color-dot', type: 'button', 'aria-label': 'Barva úkolu' });
-    dot.addEventListener('click', () => {
+    const meta = el('span', { class: 'todo-meta' });
+    if (t.color && tags[t.color]) meta.append(el('span', { class: 'tag' }, tags[t.color]));
+    const due = dueInfo(t.due, today);
+    if (due && !t.done) meta.append(el('span', { class: `due ${due.level}` }, `${due.level === 'overdue' ? '⚠' : '📅'} ${due.label}`));
+    else if (due) meta.append(el('span', { class: 'due later' }, `📅 ${due.label}`));
+    const edit = el('button', { class: 'color-dot', type: 'button', 'aria-label': 'Barva, štítek a termín', title: 'Barva, štítek a termín' });
+    edit.addEventListener('click', () => {
       H.openPalette = H.openPalette === t.id ? null : t.id;
       renderTodos();
     });
     const del = el('button', { class: 'del', type: 'button', 'aria-label': 'Smazat úkol' }, '✕');
     del.addEventListener('click', () => updateTodo(t.id, { deleted: true }));
-    li.append(el('label', { class: 'todo-check' }, check), text, dot, del);
+    li.append(el('label', { class: 'todo-check' }, check), text, meta, edit, del);
 
     if (H.openPalette === t.id) {
+      const panel = el('div', { class: 'todo-panel' });
+      // barvy
       const pal = el('div', { class: 'palette' });
       for (const c of [null, ...TODO_COLORS]) {
         const b = el('button', {
           type: 'button',
           class: `swatch${(t.color || null) === c ? ' sel' : ''}${c ? '' : ' none'}`,
-          'aria-label': c ? `Barva ${c}` : 'Bez barvy',
+          'aria-label': c ? `Barva ${tags[c] || c}` : 'Bez barvy',
+          title: c ? tags[c] || 'bez názvu' : 'Bez barvy',
         });
         if (c) b.style.background = c;
-        b.addEventListener('click', () => {
-          H.openPalette = null;
-          updateTodo(t.id, { color: c });
-        });
+        b.addEventListener('click', () => updateTodo(t.id, { color: c }));
         pal.append(b);
       }
-      li.append(pal);
+      panel.append(el('div', { class: 'panel-row' }, el('span', { class: 'panel-lbl' }, 'Barva'), pal));
+      // jméno štítku pro vybranou barvu
+      if (t.color) {
+        const name = el('input', { class: 'panel-input', maxlength: '20', placeholder: 'např. škola', 'aria-label': 'Název štítku' });
+        name.value = tags[t.color] || '';
+        name.addEventListener('change', () => renameTag(t.color, name.value));
+        panel.append(el('div', { class: 'panel-row' }, el('span', { class: 'panel-lbl' }, 'Štítek'), name, el('span', { class: 'muted tiny' }, 'platí pro všechny úkoly této barvy')));
+      }
+      // termín
+      const date = el('input', { type: 'date', class: 'panel-input', 'aria-label': 'Termín' });
+      date.value = t.due || '';
+      date.addEventListener('change', () => updateTodo(t.id, { due: date.value || null }));
+      const clear = el('button', { type: 'button', class: 'btn ghost small' }, 'Bez termínu');
+      clear.addEventListener('click', () => updateTodo(t.id, { due: null }));
+      const close = el('button', { type: 'button', class: 'btn small' }, 'Hotovo');
+      close.addEventListener('click', () => {
+        H.openPalette = null;
+        renderTodos();
+      });
+      panel.append(el('div', { class: 'panel-row' }, el('span', { class: 'panel-lbl' }, 'Termín'), date, clear, close));
+      li.append(panel);
     }
     return li;
   }
 
+  const EMPTY = {
+    all: 'Zatím žádné úkoly. Přidej první nahoře.',
+    today: 'Na dnešek nic nehoří. 🎉',
+    week: 'Tento týden nic s termínem.',
+    done: 'Zatím nic hotového.',
+  };
+
   function renderTodos() {
-    const list = sortTodos(H.todos);
-    const open = list.filter((t) => !t.done);
-    const done = list.filter((t) => t.done);
-    $('#todo-count').textContent = open.length ? `zbývá ${open.length}` : 'vše hotovo 🎉';
-    const items = open.map(todoItem);
-    if (!list.length) items.push(el('li', { class: 'muted empty-todo' }, 'Zatím žádné úkoly.'));
-    if (done.length) {
-      items.push(el('li', { class: 'todo-sep muted' }, `Hotovo (${done.length})`));
-      items.push(...done.map(todoItem));
+    const today = todayIso();
+    const tags = getTags(H.todos);
+    const { done, total } = progress(H.todos);
+    $('#todo-bar').style.width = total ? `${Math.round((done / total) * 100)}%` : '0%';
+    $('#todo-prog').textContent = total ? `${done}/${total} hotovo` : '';
+    const open = total - done;
+    $('#todo-count').textContent = open ? `zbývá ${open}` : total ? 'vše hotovo 🎉' : '';
+    for (const b of document.querySelectorAll('#todo-filters .fchip')) {
+      const f = b.dataset.f;
+      b.classList.toggle('active', f === H.todoFilter);
+      const n = f === 'all' ? 0 : filterTodos(H.todos, f, today).length;
+      b.dataset.count = n ? String(n) : '';
     }
+
+    const list = filterTodos(H.todos, H.todoFilter, today);
+    const items = [];
+    if (H.todoFilter === 'all') {
+      const opens = list.filter((t) => !t.done);
+      const dones = list.filter((t) => t.done);
+      items.push(...opens.map((t) => todoItem(t, tags, today)));
+      if (dones.length) {
+        items.push(el('li', { class: 'todo-sep muted' }, `Hotovo (${dones.length})`));
+        items.push(...dones.map((t) => todoItem(t, tags, today)));
+      }
+    } else items.push(...list.map((t) => todoItem(t, tags, today)));
+    if (!list.length) items.push(el('li', { class: 'muted empty-todo' }, EMPTY[H.todoFilter] || EMPTY.all));
     $('#todo-list').replaceChildren(...items);
   }
 
@@ -578,10 +635,18 @@ export function createHome({ $, el, request, drive, auth, toast, ask, handleErro
   function bind() {
     $('#todo-form').addEventListener('submit', (e) => {
       e.preventDefault();
-      addTodo($('#todo-input').value);
+      addTodo($('#todo-input').value, $('#todo-due').value);
       $('#todo-input').value = '';
+      $('#todo-due').value = '';
     });
     $('#mail-grant').addEventListener('click', () => auth.signIn());
+    for (const b of document.querySelectorAll('#todo-filters .fchip')) {
+      b.addEventListener('click', () => {
+        H.todoFilter = b.dataset.f;
+        localStorage.setItem('poznamky.todoFilter', H.todoFilter);
+        renderTodos();
+      });
+    }
     $('#cal-prev').addEventListener('click', () => moveMonth(-1));
     $('#cal-next').addEventListener('click', () => moveMonth(1));
     $('#cal-add').addEventListener('click', openEventDialog);

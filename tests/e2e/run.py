@@ -299,6 +299,34 @@ with sync_playwright() as p:
     saved = {t['text']: t for t in json.loads(find('Úkoly.json')['content'].decode())}
     check('splnění + barva uložené', saved['Koupit pájku']['done'] is True and saved['Koupit pájku']['color'] == '#f59e0b', saved)
 
+    # termíny, filtry, štítky (varianta A)
+    A.fill('#todo-input', 'Odevzdat protokol')
+    A.fill('#todo-due', TODAY)
+    A.press('#todo-input', 'Enter')
+    item = A.locator('#todo-list .todo').filter(has_text='Odevzdat protokol')
+    item.wait_for()
+    check('úkol s termínem dnes', item.locator('.due.today').inner_text().endswith('dnes'))
+    check('ukazatel průběhu', A.inner_text('#todo-prog') == '1/3 hotovo', A.inner_text('#todo-prog'))
+    A.click('#todo-filters .fchip[data-f="today"]')
+    names = A.locator('#todo-list .todo .todo-text').all_inner_texts()
+    check('filtr Dnes', names == ['Odevzdat protokol'], names)
+    A.click('#todo-filters .fchip[data-f="done"]')
+    check('filtr Hotové', A.locator('#todo-list .todo .todo-text').all_inner_texts() == ['Koupit pájku'])
+    A.click('#todo-filters .fchip[data-f="all"]')
+    pk = A.locator('#todo-list .todo').filter(has_text='Koupit pájku')
+    if not pk.locator('.todo-panel').count():
+        pk.locator('.color-dot').click()
+    pk.locator('.panel-input').first.fill('škola')
+    pk.locator('.panel-input').first.press('Tab')
+    A.wait_for_selector('#todo-list .todo .tag:has-text("škola")')
+    check('štítek pojmenovaný', A.locator('#todo-list .tag').first.inner_text() == 'škola')
+    A.wait_for_timeout(1500)
+    saved = json.loads(find('Úkoly.json')['content'].decode())
+    tagsItem = [t for t in saved if t['id'] == '__tags__']
+    check('štítky a termín uložené na Drive', tagsItem and tagsItem[0]['tags'].get('#f59e0b') == 'škola'
+          and any(t.get('due') == TODAY for t in saved), saved)
+    A.locator('#todo-list .todo').filter(has_text='Koupit pájku').locator('.todo-panel .btn', has_text='Hotovo').click()
+
     # přidání akce
     A.locator(f'#cal-grid .cal-cell[aria-label="{TODAY}"]').click()
     A.click('#cal-add')
@@ -335,7 +363,7 @@ with sync_playwright() as p:
     check('B vidí poznámku z A', 'Ohmův' in note_text(B))
 
     B.click('#nav-home')
-    B.wait_for_function("document.querySelectorAll('#todo-list .todo').length === 2", timeout=8000)
+    B.wait_for_function("document.querySelectorAll('#todo-list .todo').length === 3", timeout=8000)
     check('B vidí úkoly z A', 'Koupit pájku' in B.inner_text('#todo-list'))
     B.fill('#todo-input', 'Úkol z B')
     B.press('#todo-input', 'Enter')

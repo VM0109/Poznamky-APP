@@ -13,7 +13,9 @@ Adresa: **https://vm0109.github.io/Poznamky-APP/**
   - uvítání s datem, počasím pro Prahu a varováním (sníh, sněhová bouře, vítr, mráz, náledí),
     zajímavostí dne a odkazy na zprávy (ČT24, iROZHLAS, ČHMÚ, Wikipedie)
   - „Máte X nových nepřečtených mailů, důležité jsou Y“ – počítá se jen z posledních 50 mailů v doručené poště
-  - úkoly s fajfkou, každý může mít svou barvu (klik na kolečko); ukládají se do `Úkoly.json` na Drivu
+  - úkoly s fajfkou, termínem (prošlý svítí červeně, dnešní oranžově) a barevným štítkem, který si pojmenuješ
+    (klik na kolečko u úkolu); filtry Vše / Dnes / Tento týden / Hotové a ukazatel, kolik je hotovo;
+    ukládají se do `Úkoly.json` na Drivu
   - kalendář po měsících s tečkami u dnů s akcí + přidávání akcí rovnou do Google Kalendáře
     (objeví se i v mobilu) a seznam nadcházejících akcí
   - **Trhy** – živé ceny BTC, ETH, SOL (CoinGecko, jen se zobrazí); po kliknutí graf za 3 měsíce; odkazy na akcie a krypto
